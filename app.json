@@ -1,42 +1,44 @@
 {
   "expo": {
-    "name": "tmp_expo",
-    "slug": "tmp_expo",
+    "name": "Tali",
+    "slug": "kwarta",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
-    "scheme": "tmpexpo",
+    "icon": "./assets/images/tali-avatar.png",
+    "scheme": "kwarta",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/images/tali-adaptive.png",
+        "monochromeImage": "./assets/images/tali-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
       "bundler": "metro",
-      "output": "server",
-      "favicon": "./assets/images/favicon.png"
+      "output": "single",
+      "favicon": "./assets/images/tali-avatar.png"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash-icon.png",
+          "image": "./assets/images/tali-mark.png",
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"
         }
-      ]
+      ],
+      "expo-sqlite",
+      ["expo-notifications", { "enableRemoteNotifications": false }]
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "description": "Offline personal finance with spending insights, budgeting, and cycle forecasts."
   }
 }

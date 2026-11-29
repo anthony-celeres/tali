@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Tali">
+  <rect x="10" y="10" width="80" height="80" rx="22" fill="#123725"/>
+  <rect x="25" y="28" width="50" height="18" rx="9" fill="#FFFFFF"/>
+  <rect x="44" y="39" width="12" height="33" rx="6" fill="#FFFFFF"/>
+  <rect x="44" y="60" width="22" height="12" rx="6" fill="#FFFFFF"/>
+  <rect x="33" y="34" width="6" height="6" rx="3" fill="#123725"/>
+  <rect x="61" y="34" width="6" height="6" rx="3" fill="#123725"/>
+</svg>
