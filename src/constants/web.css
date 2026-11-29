@@ -1,0 +1,7 @@
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline-color: #595959;
+}
