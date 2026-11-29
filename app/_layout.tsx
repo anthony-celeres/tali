@@ -1,56 +1,73 @@
-import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
+import '../src/constants/web.css';
 
-import { useColorScheme } from '@/components/useColorScheme';
+import { DialogBlurTarget } from '@/src/components/Dialog';
+import { configureReminderPresentation } from '@/src/services/reminders';
+import { KwartaColors } from '@/src/constants/theme';
+import { useKwartaStore } from '@/src/store/useKwartaStore';
 
-export {
-  // Catch any errors thrown by the Layout component.
-  ErrorBoundary,
-} from 'expo-router';
+export { ErrorBoundary } from 'expo-router';
 
 export const unstable_settings = {
-  // Ensure that reloading on `/modal` keeps a back button present.
   anchor: '(tabs)',
 };
 
-// Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
 
+const KwartaTheme = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    background: KwartaColors.bg,
+    card: KwartaColors.surface,
+    text: KwartaColors.text,
+    border: KwartaColors.border,
+    primary: KwartaColors.primary,
+    notification: KwartaColors.text,
+  },
+};
+
 export default function RootLayout() {
-  const [loaded, error] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
-  });
-
-  // Expo Router uses Error Boundaries to catch errors in the navigation tree.
-  useEffect(() => {
-    if (error) throw error;
-  }, [error]);
+  const hydrate = useKwartaStore((s) => s.hydrate);
+  const isHydrated = useKwartaStore((s) => s.isHydrated);
 
   useEffect(() => {
-    if (loaded) {
+    hydrate();
+    void configureReminderPresentation().catch((error) => console.warn('Could not configure local reminders.', error));
+  }, [hydrate]);
+
+  useEffect(() => {
+    if (isHydrated) {
       SplashScreen.hideAsync();
     }
-  }, [loaded]);
+  }, [isHydrated]);
 
-  if (!loaded) {
+  if (!isHydrated) {
     return null;
   }
 
-  return <RootLayoutNav />;
-}
-
-function RootLayoutNav() {
-  const colorScheme = useColorScheme();
-
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
-      </Stack>
+    <ThemeProvider value={KwartaTheme}>
+      <StatusBar style="dark" />
+      <DialogBlurTarget>
+        <Stack>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="add-income" options={{ presentation: 'modal', title: 'Add money' }} />
+          <Stack.Screen
+            name="add-expense"
+            options={{
+              presentation: 'modal',
+              title: 'Log Expense',
+              headerStyle: { backgroundColor: KwartaColors.surface },
+              headerTintColor: KwartaColors.text,
+            }}
+          />
+        </Stack>
+      </DialogBlurTarget>
     </ThemeProvider>
   );
 }
