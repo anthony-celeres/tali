@@ -26,14 +26,16 @@ it('removes both transaction types and balance while retaining archived categori
   const beforeReset = await repository.init();
   expect(beforeReset.categories.find((item) => item.id === category.id)?.isArchived).toBe(true);
   expect(beforeReset.expenses[0].categoryId).toBe(category.id);
-  await repository.updateSettings({ ...initial.settings, currency: 'USD', budgetCentavos: 900000, budgetPeriod: 'weekly', budgetStartDate: '2026-11-01', reminderEnabled: true });
+  const budgetLimits = { daily: 150000, weekly: 900000, monthly: 3000000 };
+  await repository.updateSettings({ ...initial.settings, currency: 'USD', budgetCentavos: 900000, budgetPeriod: 'weekly', budgetStartDate: '2026-11-01', budgetLimits, reminderEnabled: true });
+  expect(JSON.parse(storage.get('kwarta_offline_db_v1') ?? '{}').settings.budgetLimits).toEqual(budgetLimits);
   await repository.saveWallet({ amountCentavos: 50000, setAt: '' });
 
   await repository.resetFinancialData();
 
   const state = await repository.init();
   expect(state).toMatchObject({ expenses: [], income: [], wallet: null, settings: { currency: 'USD', budgetCentavos: 0, reminderEnabled: true } });
-  expect(state.settings).toMatchObject({ budgetPeriod: 'monthly', budgetStartDate: null });
+  expect(state.settings).toMatchObject({ budgetPeriod: 'monthly', budgetStartDate: null, budgetLimits: null });
   expect(state.categories).toHaveLength(initial.categories.length);
   expect(state.categories.find((item) => item.id === category.id)?.isArchived).toBe(true);
   const persisted = JSON.parse(storage.get('kwarta_offline_db_v1') ?? '{}');

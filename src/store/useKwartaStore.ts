@@ -172,7 +172,7 @@ export const useKwartaStore = create<KwartaState>((set, get) => ({
     set((state) => ({
       expenses: [],
       income: [],
-      settings: { ...state.settings, budgetCentavos: 0, budgetPeriod: 'monthly', budgetStartDate: null },
+      settings: { ...state.settings, budgetCentavos: 0, budgetPeriod: 'monthly', budgetStartDate: null, budgetLimits: null },
       selectedMonth: toMonthKey(),
       activeCategoryFilter: null,
     }));
@@ -225,7 +225,7 @@ export const useKwartaStore = create<KwartaState>((set, get) => ({
   }),
 
   updateBudget: serialize(async (budget) => {
-    const next = { ...get().settings, ...budget };
+    const next = { ...get().settings, ...budget, budgetLimits: budget.budgetLimits ?? null };
     await repository.updateSettings(next);
     set({ settings: next });
   }),

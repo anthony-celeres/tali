@@ -42,11 +42,13 @@ export interface IncomeEntry {
 }
 
 export type BudgetPeriod = 'daily' | 'weekly' | 'monthly';
+export type BudgetLimits = Partial<Record<BudgetPeriod, number>>;
 
 export interface BudgetConfig {
   budgetCentavos: number;
   budgetPeriod: BudgetPeriod;
   budgetStartDate: string | null;
+  budgetLimits?: BudgetLimits | null;
 }
 
 export interface AppSettings extends BudgetConfig {
