@@ -25,6 +25,14 @@ function evaluate(amounts: { date: string; cents: number }[], earnings: number, 
 }
 
 describe('Tali Insights', () => {
+  it('checks today’s spending against the set daily limit', () => {
+    const config = { ...settings, budgetLimits: { daily: 10000, weekly: 100000 } };
+    const over = evaluate([{ date: '2026-11-29', cents: 12000 }], 150000, config);
+    expect(over.messages.find((message) => message.id === 'overspending')?.message).toContain('₱20.00 over today’s ₱100.00 limit');
+    const under = evaluate([{ date: '2026-11-29', cents: 8000 }], 150000, config);
+    expect(under.messages[0].action).toContain('₱20.00');
+    expect(under.messages[0].message).not.toContain('raises the allowance');
+  });
   it('puts negative funds ahead of the exhausted budget and suppresses redundant shortage warnings', () => {
     const result = evaluate([{ date: '2026-11-28', cents: 60000 }, { date: '2026-11-29', cents: 60000 }], 100000);
     expect(result.totals.balance).toBe(-20000);

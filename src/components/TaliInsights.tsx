@@ -4,21 +4,29 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { KwartaColors } from '@/src/constants/theme';
 import type { Advisory } from '@/src/domain/advisory';
-import { addDays, formatCalendarDate } from '@/src/domain/calendar';
+import { formatCalendarDate } from '@/src/domain/calendar';
 import type { computeFinancialPlan } from '@/src/domain/financialPlan';
 import { formatCentavos, getCurrencySymbol } from '@/src/domain/money';
-import { checkPurchase } from '@/src/domain/purchaseCheck';
-import { toLocalDateKey } from '@/src/domain/summary';
+import { checkPurchase, projectPurchase } from '@/src/domain/purchaseCheck';
+import type { getPurchaseAllowance } from '@/src/domain/purchaseCheck';
 import type { CurrencyCode } from '@/src/domain/types';
 import { parseWalletAmount } from '@/src/domain/wallet';
 import { TaliMark } from './TaliMark';
 
-export function TaliInsights({ advisories, plan, currency, includesSamples, availableBalance, onOpenBudget }: {
+const shortfallDescriptions = {
+  cash: 'you’d run short of available cash',
+  budget: 'you’d exceed your cycle budget',
+  both: 'you’d run short of available cash and exceed your cycle budget',
+};
+
+export function TaliInsights({ advisories, plan, currency, includesSamples, availableBalance, purchaseAllowance, dailyBudget, onOpenBudget }: {
   advisories: Advisory[];
   plan: ReturnType<typeof computeFinancialPlan>;
   currency: CurrencyCode;
   includesSamples: boolean;
   availableBalance: number;
+  purchaseAllowance: ReturnType<typeof getPurchaseAllowance> | null;
+  dailyBudget: number;
   onOpenBudget?: () => void;
 }) {
   const [amountText, setAmountText] = useState('');
@@ -28,24 +36,22 @@ export function TaliInsights({ advisories, plan, currency, includesSamples, avai
   const whole = currency === 'JPY';
   const amount = parseWalletAmount(amountText, whole ? 0 : 2);
   const unit = whole ? 100 : 1;
-  const allowance = plan ? Math.floor(plan.dailyRemaining / unit) * unit : undefined;
+  const allowance = purchaseAllowance ? Math.floor(purchaseAllowance.amount / unit) * unit : undefined;
+  const limitLabel = purchaseAllowance?.dailyRemaining != null
+    ? 'what’s left of your set Daily Budget today'
+    : 'your Dynamic Daily Budget';
   const check = checked && amount ? checkPurchase(amount, Math.floor(availableBalance / unit) * unit, allowance) : null;
+  const projection = check && check.result !== 'funds' && plan && amount
+    ? projectPurchase(amount, availableBalance, plan.budget.remaining, plan.daysRemaining, plan.cycle.end, plan.spentToday)
+    : null;
   const money = (value: number) => formatCentavos(value, currency);
+  const overDailyBudget = projection && dailyBudget > 0 ? Math.max(0, projection.dailyPace - dailyBudget) : 0;
   const purchaseAdvice = check?.result === 'funds'
     ? `Whoa, you’re ${money(check.difference)} short for this one! Better hold off or find a cheaper option.`
     : check?.result === 'allowance'
-      ? plan && amount !== null && plan.daysRemaining > 0 && plan.budget.remaining > amount
-        ? (() => {
-            const nextDaily = Math.round((plan.budget.remaining - amount) / plan.daysRemaining);
-            const daysUntilShort = Math.floor(plan.budget.remaining / amount);
-            const shortDate = formatCalendarDate(addDays(toLocalDateKey(new Date()), daysUntilShort));
-            return `You’ve got the cash, and your ${plan.period} budget can cover it! Your next daily budget will adjust to ${money(nextDaily)}/day. Keep spending ${money(amount)}/day though, and you’ll run short on ${shortDate}.`;
-          })()
-        : check.comfortableLimit <= 0
-          ? `You’ve got the cash, but this is ${money(check.difference)} over today’s maxed-out budget! Let’s save it for tomorrow.`
-          : `You’ve got the cash, but this is ${money(check.difference)} over today’s budget. Try to keep it under ${money(check.comfortableLimit)} today!`
+      ? `This purchase is ${money(check.difference)} above ${limitLabel} (${money(check.comfortableLimit)}).`
       : check?.result === 'fits'
-        ? `Go for it! This fits right into ${plan ? 'today’s budget' : 'your wallet'}, leaving you with ${money(check.remaining)} to spare.`
+        ? `This fits within ${plan ? limitLabel : 'your available balance'}.`
         : null;
 
   return (
@@ -78,7 +84,24 @@ export function TaliInsights({ advisories, plan, currency, includesSamples, avai
             <Text style={styles.checkLabel}>Check</Text>
           </Pressable>
         </View>
-        {checked ? <Text accessibilityLiveRegion="polite" style={styles.action}>{purchaseAdvice ?? 'Enter an amount greater than zero.'}</Text> : null}
+        {checked ? (
+          <View style={styles.insight} accessibilityLiveRegion="polite">
+            <Text style={styles.action}>{purchaseAdvice ?? 'Enter an amount greater than zero.'}</Text>
+            {projection && plan ? (
+              <>
+                <Text style={styles.body}>After this purchase, your Dynamic Daily Budget would be {money(Math.floor(projection.adjustedDailyBudget / unit) * unit)} per day.</Text>
+                <Text style={styles.body}>
+                  {`This purchase would bring today’s spending to ${money(projection.dailyPace)}${overDailyBudget > 0 ? `, ${money(overDailyBudget)} over your daily limit` : ''}.`}
+                </Text>
+                <Text style={styles.body}>{projection.shortfall?.isToday
+                  ? `With this purchase, ${shortfallDescriptions[projection.shortfall.cause]} today (${formatCalendarDate(projection.shortfall.date)}).`
+                  : `If you make this purchase and spend ${money(projection.dailyPace)} every day after today, ${projection.shortfall
+                    ? `${shortfallDescriptions[projection.shortfall.cause]} on ${formatCalendarDate(projection.shortfall.date)}.`
+                    : `no shortfall is projected through ${formatCalendarDate(plan.cycle.end)}.`}`}</Text>
+              </>
+            ) : null}
+          </View>
+        ) : null}
       </View>
     </View>
   );

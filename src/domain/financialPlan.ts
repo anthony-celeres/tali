@@ -1,15 +1,20 @@
 import { addDays, daysBetween, getBudgetCycle } from './calendar';
-import { computeBudgetStatus } from './budget';
+import { computeBudgetStatus, getBudgetLimits, getDashboardBudget } from './budget';
 import { toLocalDateKey } from './summary';
 import type { BudgetConfig, Expense } from './types';
 
+export function dailyBudgetForDays(available: number, days: number) {
+  return Math.floor(Math.max(0, available) / days);
+}
+
 export function computeFinancialPlan(
   expenses: readonly Expense[],
-  config: BudgetConfig,
+  settings: BudgetConfig,
   balance: number,
   now = new Date()
 ) {
   const today = toLocalDateKey(now);
+  const config = { ...settings, ...getDashboardBudget(getBudgetLimits(settings)) };
   const cycle = getBudgetCycle(config, today);
   if (!cycle) return null;
   const { budgetCentavos } = config;
@@ -67,6 +72,7 @@ export function computeFinancialPlan(
     forecast,
     shortage: forecast ? Math.max(0, -forecast.projectedBalance) : null,
     affordableToday: Math.min(dailyRemaining, Math.max(0, balance)),
+    dynamicDailyBudget: dailyBudgetForDays(Math.min(balance, budget.remaining), daysRemaining + 1),
     dailyFundsLimit: daysRemaining ? Math.floor(Math.max(0, balance) / daysRemaining) : null,
     budgetExhaustion: exhaustionDate(budget.remaining),
     balanceDepletion: exhaustionDate(balance),

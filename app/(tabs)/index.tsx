@@ -14,6 +14,9 @@ import { groupLedgerEntries } from '@/src/domain/ledger';
 import { TransactionTotals } from '@/src/components/TransactionTotals';
 import { formatMonthLabel, toLocalDateKey } from '@/src/domain/summary';
 import { formatCalendarDate } from '@/src/domain/calendar';
+import { formatCentavos } from '@/src/domain/money';
+import { getBudgetLimits } from '@/src/domain/budget';
+import { getPurchaseAllowance } from '@/src/domain/purchaseCheck';
 import { getSummaryRange, shiftSummaryRange } from '@/src/domain/summaryPeriod';
 import type { SummaryPeriod } from '@/src/domain/summaryPeriod';
 import { isSampleExpense } from '@/src/domain/wallet';
@@ -48,6 +51,12 @@ export default function HomeScreen() {
   const categories = useKwartaStore((state) => state.categories);
   const { totals, plan, settings, advisories, includesSamples, availableBalance, now } = useFinancialOverview();
   const { currency } = settings;
+  const currencyIncrement = currency === 'JPY' ? 100 : 1;
+  const dailyBudget = getBudgetLimits(settings).daily ?? 0;
+  const purchaseAllowance = plan ? getPurchaseAllowance(plan.dynamicDailyBudget, plan.spentToday, dailyBudget) : null;
+  const displayedDynamicBudget = Math.floor((plan?.dynamicDailyBudget ?? 0) / currencyIncrement) * currencyIncrement;
+  const displayedSetBudget = Math.round(dailyBudget / currencyIncrement) * currencyIncrement;
+  const comparison = displayedDynamicBudget === displayedSetBudget ? '=' : displayedDynamicBudget > displayedSetBudget ? '>' : '<';
   const [recordPeriod, setRecordPeriod] = useState<SummaryPeriod>('monthly');
   const [recordDate, setRecordDate] = useState<string | null>(null);
   const currentDate = recordDate ?? toLocalDateKey(now);
@@ -91,6 +100,31 @@ export default function HomeScreen() {
     >
       <WalletCard currency={currency} balanceCentavos={totals.balance} />
 
+      <View style={styles.dailyBudgetCard}>
+        <Text accessibilityRole="header" style={styles.dailyBudgetTitle}>Daily Budget</Text>
+        {plan ? (
+          <View style={styles.dailyBudgetComparison} accessibilityLiveRegion="polite">
+            <View style={styles.dailyBudgetValue}>
+              <Text style={styles.dailyBudgetAmount}>{formatCentavos(displayedDynamicBudget, currency)}</Text>
+              <Text style={styles.month}>Dynamic</Text>
+            </View>
+            {dailyBudget > 0 ? (
+              <>
+                <Text style={styles.dailyBudgetAmount} accessibilityLabel={comparison === '=' ? 'equals' : comparison === '>' ? 'is higher than' : 'is lower than'}>{comparison}</Text>
+                <View style={styles.dailyBudgetValue}>
+                  <Text style={styles.dailyBudgetAmount}>{formatCentavos(displayedSetBudget, currency)}</Text>
+                  <Text style={styles.month}>Set limit</Text>
+                </View>
+              </>
+            ) : null}
+          </View>
+        ) : (
+          <Text style={styles.month}>{settings.budgetCentavos > 0 && settings.budgetStartDate
+            ? `Available when monitoring starts on ${formatCalendarDate(settings.budgetStartDate)}.`
+            : 'Set a budget to see your daily amount.'}</Text>
+        )}
+      </View>
+
       <View style={styles.actions}>
         <Pressable accessibilityRole="button" onPress={() => { setFilter('all'); router.push('/add-income'); }} style={[styles.action, styles.primary]}>
           <ArrowDownLeft size={18} color={KwartaColors.earnings} />
@@ -103,7 +137,8 @@ export default function HomeScreen() {
       </View>
 
       <TaliInsights advisories={advisories} plan={plan} currency={currency} includesSamples={includesSamples}
-        availableBalance={availableBalance} onOpenBudget={settings.budgetCentavos <= 0 ? () => router.push('/(tabs)/settings') : undefined} />
+        availableBalance={availableBalance} purchaseAllowance={purchaseAllowance} dailyBudget={dailyBudget}
+        onOpenBudget={settings.budgetCentavos <= 0 ? () => router.push('/(tabs)/settings') : undefined} />
 
       <View style={styles.ledgerHeader}>
         <Text accessibilityRole="header" style={styles.heading}>Cash Flow</Text>
@@ -253,6 +288,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   heading: { color: KwartaColors.text, fontSize: 25, letterSpacing: -0.7, fontWeight: '800' },
+  dailyBudgetCard: { backgroundColor: KwartaColors.surface, borderColor: KwartaColors.border, borderWidth: 1, borderRadius: 16, padding: 16, gap: 5 },
+  dailyBudgetTitle: { color: KwartaColors.text, fontSize: 15, fontWeight: '700' },
+  dailyBudgetComparison: { flexDirection: 'row', alignItems: 'flex-start', columnGap: 8 },
+  dailyBudgetValue: { flexShrink: 1, minWidth: 0, gap: 2 },
+  dailyBudgetAmount: { color: KwartaColors.earnings, fontSize: 24, fontWeight: '800', fontVariant: ['tabular-nums'] },
   recordsHeading: { color: KwartaColors.text, fontSize: 17, fontWeight: '800' },
   monthControl: { flexDirection: 'row', alignItems: 'center', backgroundColor: KwartaColors.surface, borderColor: KwartaColors.border, borderWidth: 1, borderRadius: 10 },
   monthButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
