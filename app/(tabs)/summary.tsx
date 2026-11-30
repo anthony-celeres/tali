@@ -6,6 +6,7 @@ import { TransactionTotals } from '@/src/components/TransactionTotals';
 import { BudgetProgressCard } from '@/src/components/BudgetProgressCard';
 import { CategoryIcon } from '@/src/components/CategoryIcon';
 import { CalendarDateField } from '@/src/components/CalendarDateField';
+import { getBudgetLimits } from '@/src/domain/budget';
 import { daysBetween, formatCalendarDate } from '@/src/domain/calendar';
 import { DonutChart } from '@/src/components/DonutChart';
 import { categoryChartShade, KwartaColors } from '@/src/constants/theme';
@@ -35,10 +36,12 @@ export default function SummaryScreen() {
   const today = toLocalDateKey(now);
   const [period, setPeriod] = useState<SummaryPeriod>('monthly');
   const [anchor, setAnchor] = useState<string | null>(null);
-  const range = getSummaryRange(anchor ?? today, period);
+  const monitoringStart = (getBudgetLimits(settings)[period] ?? 0) > 0 ? settings.budgetStartDate : null;
+  const pickMonth = period === 'monthly' && (!monitoringStart || monitoringStart.endsWith('-01'));
+  const range = getSummaryRange(anchor ?? today, period, monitoringStart);
   const { start, end } = range;
   const periodName = periods.find((item) => item.key === period)?.label ?? 'Monthly';
-  const dateLabel = period === 'monthly'
+  const dateLabel = pickMonth
     ? formatMonthLabel(range.start.slice(0, 7))
     : range.start === range.end
       ? formatCalendarDate(range.start)
@@ -48,7 +51,7 @@ export default function SummaryScreen() {
   const earnings = income.filter((item) => inPeriod(item.receivedAt));
   const { balance, earned, spent: chartTotal } = computeTransactionTotals(chartExpenses, earnings);
   const breakdown = computeCategoryBreakdown(chartExpenses, categories);
-  const budget = getBudgetForSummary(settings, start, end);
+  const budget = getBudgetForSummary(settings, start, end, period);
   const budgetExpenses = budget ? chartExpenses.filter((item) => item.spentAt >= budget.coveredStart) : [];
   const through = end < today ? end : today;
   const elapsed = budget && through >= budget.coveredStart ? daysBetween(budget.coveredStart, through) + 1 : 0;
@@ -72,11 +75,11 @@ export default function SummaryScreen() {
         </View>
         <View style={styles.monthSwitcher}>
           <Pressable accessibilityRole="button" accessibilityLabel={`Previous ${periodName.toLowerCase()} period`} style={styles.navBtn}
-            onPress={() => setAnchor(shiftSummaryRange(anchor ?? today, period, -1))}><ChevronLeft size={20} color={KwartaColors.text} /></Pressable>
-          <CalendarDateField label={period === 'monthly' ? 'Choose month' : period === 'weekly' ? 'Choose any day in the week' : 'Choose day'}
-            value={anchor ?? today} displayLabel={dateLabel} selectMonth={period === 'monthly'} onChange={setAnchor} />
+            onPress={() => setAnchor(shiftSummaryRange(anchor ?? today, period, -1, monitoringStart))}><ChevronLeft size={20} color={KwartaColors.text} /></Pressable>
+          <CalendarDateField label={pickMonth ? 'Choose month' : period === 'monthly' ? 'Choose any day in the monthly cycle' : period === 'weekly' ? 'Choose any day in the week' : 'Choose day'}
+            value={anchor ?? today} displayLabel={dateLabel} selectMonth={pickMonth} onChange={setAnchor} />
           <Pressable accessibilityRole="button" accessibilityLabel={`Next ${periodName.toLowerCase()} period`} style={styles.navBtn}
-            onPress={() => setAnchor(shiftSummaryRange(anchor ?? today, period, 1))}><ChevronRight size={20} color={KwartaColors.text} /></Pressable>
+            onPress={() => setAnchor(shiftSummaryRange(anchor ?? today, period, 1, monitoringStart))}><ChevronRight size={20} color={KwartaColors.text} /></Pressable>
         </View>
       </View>
 
@@ -143,7 +146,7 @@ export default function SummaryScreen() {
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Budget</Text>
           <Text style={styles.emptyText}>{settings.budgetCentavos <= 0 ? 'Configure a budget in Settings to see budget progress.'
-            : settings.budgetStartDate ? 'Monitoring starts ' + formatCalendarDate(settings.budgetStartDate) + '.' : 'No budget for this period.'}</Text>
+            : settings.budgetStartDate && settings.budgetStartDate > end ? 'Monitoring starts ' + formatCalendarDate(settings.budgetStartDate) + '.' : 'No budget for this period.'}</Text>
         </View>
       )}
 

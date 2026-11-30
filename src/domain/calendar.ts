@@ -37,16 +37,23 @@ export function getBudgetCycle(config: BudgetConfig, today: string) {
   const anchor = config.budgetStartDate && isLocalDateKey(config.budgetStartDate) ? config.budgetStartDate : '1970-01-01';
   if (today < anchor) return null;
 
-  if (config.budgetPeriod !== 'monthly') {
-    const length = config.budgetPeriod === 'daily' ? 1 : 7;
-    const start = addDays(anchor, Math.floor(daysBetween(anchor, today) / length) * length);
-    return { start, end: addDays(start, length - 1), length };
-  }
+  if (config.budgetPeriod === 'daily') return { start: today, end: today, length: 1 };
+  if (config.budgetPeriod === 'weekly') return getWeeklyCycle(anchor, today);
 
+  return getMonthlyCycle(anchor, today);
+}
+
+export function getWeeklyCycle(anchor: string, date: string) {
+  const start = addDays(anchor, Math.floor(daysBetween(anchor, date) / 7) * 7);
+  return { start, end: addDays(start, 6), length: 7 };
+}
+
+export function getMonthlyCycle(anchor: string, date: string, shift = 0) {
   const [anchorYear, anchorMonth] = anchor.split('-').map(Number);
-  const [year, month] = today.split('-').map(Number);
+  const [year, month] = date.split('-').map(Number);
   let offset = (year - anchorYear) * 12 + month - anchorMonth;
-  if (today < addMonths(anchor, offset)) offset -= 1;
+  if (date < addMonths(anchor, offset)) offset -= 1;
+  offset += shift;
   const start = addMonths(anchor, offset);
   const next = addMonths(anchor, offset + 1);
   return { start, end: addDays(next, -1), length: daysBetween(start, next) };
