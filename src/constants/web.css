@@ -5,3 +5,8 @@ a {
 :focus-visible {
   outline-color: #595959;
 }
+
+/* The amount box draws the focus border around both the currency and input. */
+input[id^='budget-amount-']:focus {
+  outline: none;
+}

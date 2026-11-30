@@ -14,16 +14,24 @@ import {
 import { CalendarDateField } from '@/src/components/CalendarDateField';
 import { RemindersSettings } from '@/src/components/RemindersSettings';
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';
+import { Dialog } from '@/src/components/Dialog';
+import { BUDGET_PERIODS, estimateBudgetLimits, getBudgetLimits, getDashboardBudget } from '@/src/domain/budget';
 import { toLocalDateKey } from '@/src/domain/summary';
 import { parseWalletAmount } from '@/src/domain/wallet';
 import { CategoryIcon } from '@/src/components/CategoryIcon';
 import { CATEGORY_ICON_OPTIONS, KwartaColors } from '@/src/constants/theme';
-import { formatCentavos } from '@/src/domain/money';
-import type { BudgetPeriod, CurrencyCode } from '@/src/domain/types';
+import { formatCentavos, getCurrencySymbol } from '@/src/domain/money';
+import type { BudgetLimits, CurrencyCode } from '@/src/domain/types';
 import { buildTransactionsCsv } from '@/src/services/exportService';
 import { useKwartaStore } from '@/src/store/useKwartaStore';
 
-const PERIODS: BudgetPeriod[] = ['daily', 'weekly', 'monthly'];
+type EditableBudgetPeriod = (typeof BUDGET_PERIODS)[number];
+const PERIOD_LABELS: Record<EditableBudgetPeriod, string> = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' };
+
+function toBudgetInputs(limits: BudgetLimits): Record<EditableBudgetPeriod, string> {
+  const display = (amount?: number) => amount === undefined ? '' : String(amount / 100);
+  return { daily: display(limits.daily), weekly: display(limits.weekly), monthly: display(limits.monthly) };
+}
 
 const CURRENCIES: CurrencyCode[] = ['PHP', 'USD', 'EUR', 'JPY', 'SGD'];
 
@@ -39,11 +47,12 @@ export default function SettingsScreen() {
   const resetFinancialData = useKwartaStore((s) => s.resetFinancialData);
   const loadSampleData = useKwartaStore((s) => s.loadSampleData);
 
-  const [budgetInput, setBudgetInput] = useState(
-    settings.budgetCentavos ? String(settings.budgetCentavos / 100) : ''
-  );
-  const [budgetPeriod, setBudgetPeriod] = useState(settings.budgetPeriod);
+  const [budgetInputs, setBudgetInputs] = useState(() => toBudgetInputs(getBudgetLimits(settings)));
+  const [focusedBudget, setFocusedBudget] = useState<EditableBudgetPeriod | null>(null);
   const [budgetStart, setBudgetStart] = useState(settings.budgetStartDate ?? (settings.budgetCentavos > 0 ? `${toLocalDateKey().slice(0, 7)}-01` : toLocalDateKey()));
+  const [budgetReview, setBudgetReview] = useState<(NonNullable<ReturnType<typeof estimateBudgetLimits>> & { limits: BudgetLimits }) | null>(null);
+  const [budgetSaving, setBudgetSaving] = useState(false);
+  const [budgetError, setBudgetError] = useState<string | null>(null);
   const [newCatName, setNewCatName] = useState('');
   const [newCatIcon, setNewCatIcon] = useState<string>(CATEGORY_ICON_OPTIONS[0]);
   const [notification, setNotification] = useState<{ message: string } | null>(null);
@@ -85,19 +94,51 @@ export default function SettingsScreen() {
   const [resetError, setResetError] = useState(false);
 
 
-  const handleSaveBudget = async () => {
-    const centavos = parseWalletAmount(budgetInput.trim() || '0', settings.currency === 'JPY' ? 0 : 2);
-    if (centavos === null) {
-      setStatusMessage('Enter a valid budget amount.');
+  async function saveBudget(limits: BudgetLimits) {
+    if (budgetSaving) return;
+    setBudgetSaving(true);
+    setBudgetError(null);
+    try {
+      const dashboardBudget = getDashboardBudget(limits);
+      await updateBudget({ ...dashboardBudget, budgetLimits: limits, budgetStartDate: dashboardBudget.budgetCentavos ? budgetStart : null });
+      setBudgetInputs(toBudgetInputs(limits));
+      setBudgetReview(null);
+      setStatusMessage(dashboardBudget.budgetCentavos ? 'Budget saved.' : 'Budget cleared.');
+    } catch {
+      setBudgetError('Could not save the budget. Try again.');
+    } finally {
+      setBudgetSaving(false);
+    }
+  }
+
+  function handleSaveBudget() {
+    if (budgetSaving || budgetReview) return;
+    setBudgetError(null);
+    const fractionDigits = settings.currency === 'JPY' ? 0 : 2;
+    const limits: BudgetLimits = {};
+    for (const period of BUDGET_PERIODS) {
+      const input = budgetInputs[period].trim();
+      if (!input) continue;
+      const amount = parseWalletAmount(input, fractionDigits);
+      if (amount === null) {
+        setBudgetError(`Enter a valid ${period} budget amount.`);
+        return;
+      }
+      limits[period] = amount;
+    }
+    const review = estimateBudgetLimits(limits, fractionDigits === 0 ? 100 : 1);
+    if (review) {
+      setBudgetReview({ limits, ...review });
       return;
     }
-    try {
-      await updateBudget({ budgetCentavos: centavos, budgetPeriod, budgetStartDate: centavos ? budgetStart : null });
-      setStatusMessage(centavos ? `Budget updated to ${formatCentavos(centavos, settings.currency)}` : 'Budget is unconfigured.');
-    } catch {
-      setStatusMessage('Could not save the budget. Try again.');
-    }
-  };
+    void saveBudget(limits);
+  }
+
+  function closeBudgetReview() {
+    if (budgetSaving) return;
+    setBudgetReview(null);
+    setBudgetError(null);
+  }
 
   async function confirmReset() {
     if (confirmation !== 'RESET' || resetting) return;
@@ -105,9 +146,9 @@ export default function SettingsScreen() {
     setResetError(false);
     try {
       await resetFinancialData();
-      setBudgetInput('');
-      setBudgetPeriod('monthly');
+      setBudgetInputs(toBudgetInputs({}));
       setBudgetStart(toLocalDateKey());
+      setBudgetError(null);
       setStatusMessage('Financial data reset.');
       setShowReset(false);
     } catch {
@@ -186,35 +227,41 @@ export default function SettingsScreen() {
 
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Budget</Text>
-        <View style={styles.currencyRow}>
-          {PERIODS.map((period) => (
-            <Pressable key={period} accessibilityRole="button" accessibilityState={{ selected: budgetPeriod === period }}
-              onPress={() => setBudgetPeriod(period)} style={[styles.currencyChip, budgetPeriod === period && styles.currencyChipActive]}>
-              <Text style={[styles.currencyText, budgetPeriod === period && styles.currencyTextActive]}>{period[0].toUpperCase() + period.slice(1)}</Text>
-            </Pressable>
+        <View style={styles.budgetRow}>
+          {BUDGET_PERIODS.map((period) => (
+            <View key={period} style={styles.budgetField}>
+              <Text style={styles.budgetLabel}>{PERIOD_LABELS[period]}</Text>
+              <View style={[styles.amountBox, focusedBudget === period && styles.amountBoxFocused]}>
+                <Text accessible={false} aria-hidden style={styles.currencyPrefix}>{getCurrencySymbol(settings.currency)}</Text>
+                <TextInput
+                  nativeID={`budget-amount-${period}`}
+                  accessibilityLabel={`${PERIOD_LABELS[period]} budget in ${settings.currency}`}
+                  value={budgetInputs[period]}
+                  onChangeText={(value) => setBudgetInputs((current) => ({ ...current, [period]: value }))}
+                  onFocus={() => setFocusedBudget(period)}
+                  onBlur={() => setFocusedBudget(null)}
+                  editable={!budgetSaving}
+                  keyboardType={settings.currency === 'JPY' ? 'number-pad' : 'decimal-pad'}
+                  placeholder={settings.currency === 'JPY' ? '0' : '0.00'}
+                  placeholderTextColor={KwartaColors.textMuted}
+                  underlineColorAndroid="transparent"
+                  style={styles.amountInput}
+                />
+              </View>
+            </View>
           ))}
         </View>
         <Text style={styles.archiveBtnText}>Monitoring start date</Text>
         <CalendarDateField label="Monitoring start date" value={budgetStart} onChange={setBudgetStart} />
-        <View style={styles.budgetRow}>
-          <TextInput
-            accessibilityLabel="Budget amount"
-            value={budgetInput}
-            onChangeText={setBudgetInput}
-            keyboardType={settings.currency === 'JPY' ? 'number-pad' : 'decimal-pad'}
-            placeholder="Set spending limit"
-            placeholderTextColor={KwartaColors.textMuted}
-            selectionColor={KwartaColors.textMuted}
-            style={styles.input}
-          />
-          <Pressable
-            accessibilityRole="button"
-            onPress={handleSaveBudget}
-            style={({ pressed }) => [styles.primaryBtn, styles.saveGreenBtn, pressed && styles.saveGreenBtnPressed]}
-          >
-            <Text style={[styles.primaryBtnText, styles.saveGreenBtnText]}>Save Budget</Text>
-          </Pressable>
-        </View>
+        {budgetError && !budgetReview ? <Text accessibilityRole="alert" style={styles.dangerText}>{budgetError}</Text> : null}
+        <Pressable
+          accessibilityRole="button"
+          disabled={budgetSaving}
+          onPress={handleSaveBudget}
+          style={({ pressed }) => [styles.primaryBtn, styles.saveGreenBtn, pressed && styles.saveGreenBtnPressed]}
+        >
+          <Text style={[styles.primaryBtnText, styles.saveGreenBtnText]}>{budgetSaving ? 'Saving…' : 'Save Budget'}</Text>
+        </Pressable>
       </View>
 
       {/* Categories */}
@@ -288,9 +335,9 @@ export default function SettingsScreen() {
             onPress={async () => {
               await loadSampleData();
               const nextSettings = useKwartaStore.getState().settings;
-              setBudgetInput(nextSettings.budgetCentavos ? String(nextSettings.budgetCentavos / 100) : '');
-              setBudgetPeriod(nextSettings.budgetPeriod);
+              setBudgetInputs(toBudgetInputs(getBudgetLimits(nextSettings)));
               setBudgetStart(nextSettings.budgetStartDate ?? toLocalDateKey());
+              setBudgetError(null);
               setStatusMessage('Sample data loaded');
             }}
             style={styles.secondaryBtn}
@@ -313,6 +360,31 @@ export default function SettingsScreen() {
           <Text style={[styles.secondaryBtnText, styles.dangerText]}>Reset Financial Data</Text>
         </Pressable>
       </View>
+      <Dialog blurBackdrop visible={budgetReview !== null} onClose={closeBudgetReview}>
+        {budgetReview ? <>
+          <Text accessibilityRole="header" style={styles.sectionTitle}>Use estimated budgets?</Text>
+          <Text style={styles.budgetReviewText}>
+            Based on your {budgetReview.source} budget of {formatCentavos(budgetReview.amount, settings.currency)}. Estimates use 7 days per week and 30 days per month.
+          </Text>
+          {BUDGET_PERIODS.map((period) => {
+            const estimate = budgetReview.estimates[period];
+            return estimate === undefined ? null : (
+              <View key={period} style={styles.estimateRow}>
+                <Text style={styles.budgetReviewText}>{PERIOD_LABELS[period]}</Text>
+                <Text style={styles.secondaryBtnText}>{formatCentavos(estimate, settings.currency)}</Text>
+              </View>
+            );
+          })}
+          {budgetError ? <Text accessibilityRole="alert" style={styles.dangerText}>{budgetError}</Text> : null}
+          <Pressable accessibilityRole="button" disabled={budgetSaving} style={[styles.primaryBtn, styles.reviewBtn]}
+            onPress={() => saveBudget({ ...budgetReview.limits, ...budgetReview.estimates })}>
+            <Text style={styles.primaryBtnText}>{budgetSaving ? 'Saving…' : 'Use Estimates and Save'}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" disabled={budgetSaving} style={styles.reviewBtn} onPress={closeBudgetReview}>
+            <Text style={styles.secondaryBtnText}>Back to Editing</Text>
+          </Pressable>
+        </> : null}
+      </Dialog>
       <ConfirmDialog
         visible={categoryToDelete !== null}
         onClose={() => setCategoryToDelete(null)}
@@ -404,8 +476,36 @@ const styles = StyleSheet.create({
   },
   budgetRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
   },
+  budgetField: { flexBasis: 88, flexGrow: 1, gap: 6 },
+  budgetLabel: { color: KwartaColors.text, fontSize: 13, fontWeight: '700' },
+  amountBox: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: KwartaColors.border,
+    backgroundColor: KwartaColors.bg,
+  },
+  amountBoxFocused: { borderColor: KwartaColors.earnings, backgroundColor: KwartaColors.surface },
+  currencyPrefix: { color: KwartaColors.textMuted, fontSize: 14, fontWeight: '600', marginLeft: 10 },
+  amountInput: {
+    flex: 1,
+    minWidth: 0,
+    alignSelf: 'stretch',
+    paddingHorizontal: 6,
+    paddingVertical: 8,
+    color: KwartaColors.text,
+    fontSize: 16,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  budgetReviewText: { color: KwartaColors.text, fontSize: 14 },
+  estimateRow: { flexDirection: 'row', justifyContent: 'space-between', padding: 12, borderRadius: 10, backgroundColor: KwartaColors.surfaceAlt },
+  reviewBtn: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   input: {
     flex: 1,
     backgroundColor: KwartaColors.surfaceAlt,
@@ -423,6 +523,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   saveGreenBtn: {
+    minHeight: 44,
     backgroundColor: KwartaColors.surface,
     borderWidth: 1,
     borderColor: KwartaColors.earnings,
