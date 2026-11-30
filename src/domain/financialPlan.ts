@@ -72,7 +72,7 @@ export function computeFinancialPlan(
     forecast,
     shortage: forecast ? Math.max(0, -forecast.projectedBalance) : null,
     affordableToday: Math.min(dailyRemaining, Math.max(0, balance)),
-    dynamicDailyBudget: dailyBudgetForDays(Math.min(balance, budget.remaining), daysRemaining + 1),
+    dynamicDailyBudget: dailyBudgetForDays(balance, daysRemaining + 1),
     dailyFundsLimit: daysRemaining ? Math.floor(Math.max(0, balance) / daysRemaining) : null,
     budgetExhaustion: exhaustionDate(budget.remaining),
     balanceDepletion: exhaustionDate(balance),

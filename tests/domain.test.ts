@@ -71,11 +71,11 @@ describe('financial planning', () => {
   const config = (budgetCentavos: number, budgetPeriod: BudgetConfig['budgetPeriod'] = 'monthly', budgetStartDate: string | null = null): BudgetConfig => ({ budgetCentavos, budgetPeriod, budgetStartDate });
   const expense = { ...sampleExpenses[0], spentAt: '2026-11-01', amountCentavos: 60000 };
 
-  it('spreads available money and remaining budget across the cycle including today', () => {
+  it('spreads available balance across the cycle including today', () => {
     const weekly = config(70000, 'weekly', '2026-11-01');
     const start = new Date(2026, 10, 1);
     expect(computeFinancialPlan([], weekly, 35000, start)?.dynamicDailyBudget).toBe(5000);
-    expect(computeFinancialPlan([expense], weekly, 35000, start)?.dynamicDailyBudget).toBe(1428);
+    expect(computeFinancialPlan([expense], weekly, 35000, start)?.dynamicDailyBudget).toBe(5000);
     expect(computeFinancialPlan([], weekly, -1000, start)?.dynamicDailyBudget).toBe(0);
     expect(computeFinancialPlan([], weekly, 35000, new Date(2026, 10, 7))?.dynamicDailyBudget).toBe(35000);
   });
