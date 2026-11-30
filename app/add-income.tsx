@@ -1,11 +1,11 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
-import { transactionFormStyles as form } from '@/src/components/transactionFormStyles';
+import { useTransactionFormStyles } from '@/src/components/transactionFormStyles';
 import { CalendarDateField } from '@/src/components/CalendarDateField';
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';
-import { KwartaColors } from '@/src/constants/theme';
+import { type ThemeColors, useAppTheme, useThemedStyles } from '@/src/constants/theme';
 import { formatCentavos, getCurrencySymbol } from '@/src/domain/money';
 import { formatCalendarDate } from '@/src/domain/calendar';
 import { isLocalDateKey, toLocalDateKey } from '@/src/domain/summary';
@@ -14,6 +14,9 @@ import { useKwartaStore } from '@/src/store/useKwartaStore';
 
 export default function AddIncomeScreen() {
   const router = useRouter();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
+  const form = useTransactionFormStyles();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const entry = useKwartaStore((state) => state.income.find((item) => item.id === id));
   const currency = useKwartaStore((state) => state.settings.currency);
@@ -63,9 +66,9 @@ export default function AddIncomeScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={styles.screen}>
       <Stack.Screen options={{ title: id ? 'Edit Earning' : 'Add money' }} />
-      <ScrollView contentContainerStyle={form.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={form.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <Text style={form.label}>Amount ({getCurrencySymbol(currency)})</Text>
         <TextInput
           accessibilityLabel="Amount received"
@@ -74,13 +77,13 @@ export default function AddIncomeScreen() {
           keyboardType={digits === 0 ? 'number-pad' : 'decimal-pad'}
           onChangeText={setAmount}
           placeholder={digits === 0 ? '0' : '0.00'}
-          placeholderTextColor={KwartaColors.textMuted}
-          selectionColor={KwartaColors.textMuted}
+          placeholderTextColor={colors.textMuted}
+          selectionColor={colors.textMuted}
           style={[form.input, form.amount]}
           value={amount}
         />
         <Text style={form.label}>Source (optional)</Text>
-        <TextInput accessibilityLabel="Source" editable={!busy && !confirmDelete} maxLength={120} onChangeText={setSource} placeholder="e.g. Salary, freelance work" placeholderTextColor={KwartaColors.textMuted} selectionColor={KwartaColors.textMuted} style={form.input} value={source} />
+        <TextInput accessibilityLabel="Source" editable={!busy && !confirmDelete} maxLength={120} onChangeText={setSource} placeholder="e.g. Salary, freelance work" placeholderTextColor={colors.textMuted} selectionColor={colors.textMuted} style={form.input} value={source} />
         <Text style={form.label}>Date received</Text>
         <CalendarDateField label="Date received" value={receivedAt} onChange={setReceivedAt} disabled={busy || confirmDelete} />
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
@@ -110,11 +113,11 @@ export default function AddIncomeScreen() {
         }}
         error={error}
       />
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: KwartaColors.bg },
-  error: { color: KwartaColors.danger, fontWeight: '700', fontSize: 14 },
+const createStyles = (colors: ThemeColors) => ({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  error: { color: colors.destructive, fontWeight: '700' as const, fontSize: 14 },
 });

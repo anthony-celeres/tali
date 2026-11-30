@@ -1,8 +1,8 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Svg, { Circle, G } from 'react-native-svg';
 
-import { categoryChartShade, KwartaColors } from '@/src/constants/theme';
+import { categoryChartShade, type ThemeColors, useAppTheme, useThemedStyles } from '@/src/constants/theme';
 import { formatCentavos } from '@/src/domain/money';
 import type { CategoryBreakdownItem, CurrencyCode } from '@/src/domain/types';
 
@@ -21,6 +21,8 @@ export function DonutChart({
   size = 180,
   strokeWidth = 24,
 }: DonutChartProps) {
+  const { colors, isDark } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const center = size / 2;
@@ -35,7 +37,7 @@ export function DonutChart({
             cx={center}
             cy={center}
             r={radius}
-            stroke={KwartaColors.surfaceAlt}
+            stroke={colors.surfaceAlt}
             strokeWidth={strokeWidth}
             fill="transparent"
           />
@@ -53,7 +55,7 @@ export function DonutChart({
                   cx={center}
                   cy={center}
                   r={radius}
-                  stroke={categoryChartShade(index)}
+                  stroke={categoryChartShade(index, isDark)}
                   strokeWidth={strokeWidth}
                   strokeDasharray={dashArray}
                   strokeDashoffset={dashOffset}
@@ -74,29 +76,29 @@ export function DonutChart({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => ({
   container: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    alignSelf: 'center' as const,
   },
   centerLabel: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
+    position: 'absolute' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     paddingHorizontal: 16,
   },
   totalHint: {
     fontSize: 11,
-    fontWeight: '600',
-    color: KwartaColors.textMuted,
-    textTransform: 'uppercase',
+    fontWeight: '600' as const,
+    color: colors.textMuted,
+    textTransform: 'uppercase' as const,
     letterSpacing: 0.6,
   },
   totalValue: {
     fontSize: 18,
-    fontWeight: '800',
-    color: KwartaColors.text,
+    fontWeight: '800' as const,
+    color: colors.text,
     marginTop: 2,
   },
 });

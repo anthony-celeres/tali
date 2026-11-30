@@ -1,8 +1,8 @@
 import { Trash2 } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { KwartaColors } from '@/src/constants/theme';
+import { type ThemeColors, useAppTheme, useThemedStyles } from '@/src/constants/theme';
 import { Dialog } from './Dialog';
 
 type ConfirmDialogProps = {
@@ -39,13 +39,15 @@ export function ConfirmDialog({
   error,
   children,
 }: ConfirmDialogProps) {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const isConfirmDisabled = busy || confirmDisabled;
 
   return (
-    <Dialog blurBackdrop visible={visible} onClose={() => { if (!busy) onClose(); }}>
+    <Dialog backdropColor={colors.dimBackdrop} visible={visible} onClose={() => { if (!busy) onClose(); }}>
       <View style={styles.header}>
         <View style={styles.iconBadge}>
-          <Trash2 size={18} color={KwartaColors.destructive} />
+          <Trash2 size={18} color={colors.destructive} />
         </View>
         <Text accessibilityRole="header" style={styles.title}>{title}</Text>
       </View>
@@ -88,54 +90,54 @@ export function ConfirmDialog({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => ({
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 10,
   },
   iconBadge: {
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: '#F6ECEE',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: colors.destructiveSoft,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   title: {
     flex: 1,
     fontSize: 17,
-    fontWeight: '700',
-    color: KwartaColors.text,
+    fontWeight: '700' as const,
+    color: colors.text,
   },
   description: {
     fontSize: 14,
     lineHeight: 20,
-    color: KwartaColors.textMuted,
+    color: colors.textMuted,
   },
   summaryCard: {
-    backgroundColor: KwartaColors.surfaceAlt,
+    backgroundColor: colors.surfaceAlt,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: KwartaColors.border,
+    borderColor: colors.border,
     paddingHorizontal: 12,
     paddingVertical: 10,
     gap: 3,
   },
   summaryTitle: {
     fontSize: 14,
-    fontWeight: '700',
-    color: KwartaColors.text,
+    fontWeight: '700' as const,
+    color: colors.text,
   },
   summarySubtitle: {
     fontSize: 13,
-    fontWeight: '600',
-    color: KwartaColors.textMuted,
+    fontWeight: '600' as const,
+    color: colors.textMuted,
   },
   error: {
     fontSize: 13,
-    fontWeight: '600',
-    color: KwartaColors.destructive,
+    fontWeight: '600' as const,
+    color: colors.destructive,
   },
   actions: {
     gap: 8,
@@ -146,17 +148,17 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 16,
     paddingVertical: 11,
-    backgroundColor: KwartaColors.destructive,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: colors.destructiveBg,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   confirmButtonPressed: {
     opacity: 0.85,
   },
   confirmText: {
-    color: KwartaColors.surface,
+    color: colors.onDestructive,
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
   cancelButton: {
     minHeight: 44,
@@ -164,18 +166,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderWidth: 1,
-    borderColor: KwartaColors.border,
-    backgroundColor: KwartaColors.surfaceAlt,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceAlt,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   cancelButtonPressed: {
-    backgroundColor: KwartaColors.primarySoft,
+    backgroundColor: colors.primarySoft,
   },
   cancelText: {
-    color: KwartaColors.text,
+    color: colors.text,
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
   disabled: {
     opacity: 0.5,

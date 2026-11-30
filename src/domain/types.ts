@@ -4,6 +4,7 @@
  */
 
 export type CurrencyCode = 'PHP' | 'USD' | 'EUR' | 'JPY' | 'SGD';
+export type ThemeMode = 'system' | 'light' | 'dark';
 
 export interface WalletBalance {
   amountCentavos: number;
@@ -53,6 +54,7 @@ export interface BudgetConfig {
 
 export interface AppSettings extends BudgetConfig {
   currency: CurrencyCode;
+  themeMode?: ThemeMode;
   reminderEnabled: boolean;
   reminderTime: string;
 }

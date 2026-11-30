@@ -2,7 +2,7 @@ import { eq, desc } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/expo-sqlite';
 import { openDatabaseSync } from 'expo-sqlite';
 
-import type { AppSettings, Category, CurrencyCode, Expense } from '@/src/domain/types';
+import type { AppSettings, Category, CurrencyCode, Expense, ThemeMode } from '@/src/domain/types';
 import type { KwartaRepository } from './repository';
 import { categoriesTable, expensesTable, incomeTable, settingsTable, walletTable } from './schema';
 import { createDefaultCategories, DEFAULT_SETTINGS } from './seed';
@@ -22,6 +22,7 @@ function runMigrations(sqlite: ReturnType<typeof openDatabaseSync>) {
     CREATE TABLE IF NOT EXISTS settings (
       id INTEGER PRIMARY KEY,
       currency TEXT NOT NULL DEFAULT 'PHP',
+      theme_mode TEXT NOT NULL DEFAULT 'system',
       monthly_budget_centavos INTEGER NOT NULL DEFAULT 0,
       budget_period TEXT NOT NULL DEFAULT 'monthly',
       budget_start_date TEXT,
@@ -79,6 +80,9 @@ function runMigrations(sqlite: ReturnType<typeof openDatabaseSync>) {
   if (!columns.some(({ name }) => name === 'budget_limits')) {
     sqlite.execSync('ALTER TABLE settings ADD COLUMN budget_limits TEXT');
   }
+  if (!columns.some(({ name }) => name === 'theme_mode')) {
+    sqlite.execSync("ALTER TABLE settings ADD COLUMN theme_mode TEXT NOT NULL DEFAULT 'system'");
+  }
 }
 
 export const repository: KwartaRepository = {
@@ -91,6 +95,7 @@ export const repository: KwartaRepository = {
       await db.insert(settingsTable).values({
         id: 1,
         currency: DEFAULT_SETTINGS.currency,
+        themeMode: DEFAULT_SETTINGS.themeMode,
         budgetCentavos: DEFAULT_SETTINGS.budgetCentavos,
         reminderEnabled: DEFAULT_SETTINGS.reminderEnabled,
         reminderTime: DEFAULT_SETTINGS.reminderTime,
@@ -111,8 +116,11 @@ export const repository: KwartaRepository = {
       .orderBy(desc(expensesTable.spentAt), desc(expensesTable.createdAt));
 
     const s = settingsRows[0];
+    const themeMode: ThemeMode =
+      s?.themeMode === 'light' || s?.themeMode === 'dark' ? s.themeMode : 'system';
     const settings: AppSettings = {
       currency: (s?.currency as CurrencyCode) ?? DEFAULT_SETTINGS.currency,
+      themeMode,
       budgetCentavos: s?.budgetCentavos ?? DEFAULT_SETTINGS.budgetCentavos,
       budgetPeriod: s?.budgetPeriod === 'daily' || s?.budgetPeriod === 'weekly' ? s.budgetPeriod : 'monthly',
       budgetStartDate: s?.budgetStartDate ?? null,
@@ -236,6 +244,7 @@ export const repository: KwartaRepository = {
       .update(settingsTable)
       .set({
         currency: settings.currency,
+        themeMode: settings.themeMode ?? 'system',
         budgetCentavos: settings.budgetCentavos,
         budgetPeriod: settings.budgetPeriod,
         budgetStartDate: settings.budgetStartDate,

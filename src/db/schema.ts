@@ -4,6 +4,7 @@ import type { BudgetLimits } from '@/src/domain/types';
 export const settingsTable = sqliteTable('settings', {
   id: integer('id').primaryKey(),
   currency: text('currency').notNull().default('PHP'),
+  themeMode: text('theme_mode').notNull().default('system'),
   budgetCentavos: integer('monthly_budget_centavos').notNull().default(0),
   budgetPeriod: text('budget_period').notNull().default('monthly'),
   budgetStartDate: text('budget_start_date'),

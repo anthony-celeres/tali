@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, Text, TextInput, View } from 'react-native';
 
-import { KwartaColors } from '@/src/constants/theme';
+import { type ThemeColors, useAppTheme, useThemedStyles } from '@/src/constants/theme';
 import { formatReminderTime, listReminders, parseReminder, ReminderPermissionError, removeReminder, saveReminder, supportsReminders } from '@/src/services/reminders';
 import type { Reminder } from '@/src/services/reminders';
 
 const emptyDraft = { label: '', hour: '12', minute: '00' };
 
 export function RemindersSettings() {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [draft, setDraft] = useState<{ label: string; hour: string; minute: string; id?: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -84,14 +86,14 @@ export function RemindersSettings() {
           {draft ? (
             <View style={styles.form}>
               <TextInput accessibilityLabel="Reminder name" value={draft.label} onChangeText={(label) => setDraft({ ...draft, label })}
-                editable={!busy} placeholder="e.g. Lunch" placeholderTextColor={KwartaColors.textMuted} maxLength={60} style={styles.input} />
+                editable={!busy} placeholder="e.g. Lunch" placeholderTextColor={colors.textMuted} maxLength={60} style={styles.input} />
               <Text style={styles.detail}>Time (24-hour)</Text>
               <View style={styles.row}>
                 <TextInput accessibilityLabel="Hour" value={draft.hour} onChangeText={(hour) => setDraft({ ...draft, hour })}
-                  editable={!busy} keyboardType="number-pad" maxLength={2} placeholder="HH" placeholderTextColor={KwartaColors.textMuted} style={[styles.input, styles.time]} />
+                  editable={!busy} keyboardType="number-pad" maxLength={2} placeholder="HH" placeholderTextColor={colors.textMuted} style={[styles.input, styles.time]} />
                 <Text style={styles.label}>:</Text>
                 <TextInput accessibilityLabel="Minute" value={draft.minute} onChangeText={(minute) => setDraft({ ...draft, minute })}
-                  editable={!busy} keyboardType="number-pad" maxLength={2} placeholder="MM" placeholderTextColor={KwartaColors.textMuted} style={[styles.input, styles.time]} />
+                  editable={!busy} keyboardType="number-pad" maxLength={2} placeholder="MM" placeholderTextColor={colors.textMuted} style={[styles.input, styles.time]} />
               </View>
               <View style={styles.row}>
                 <Pressable accessibilityRole="button" disabled={busy} onPress={save} style={[styles.action, styles.primary]}>
@@ -116,19 +118,19 @@ export function RemindersSettings() {
   );
 }
 
-const styles = StyleSheet.create({
-  card: { backgroundColor: KwartaColors.surface, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: KwartaColors.border, gap: 12 },
-  title: { fontSize: 16, fontWeight: '700', color: KwartaColors.text },
-  label: { fontSize: 14, fontWeight: '600', color: KwartaColors.text },
-  detail: { color: KwartaColors.textMuted, fontSize: 13, lineHeight: 18 },
+const createStyles = (colors: ThemeColors) => ({
+  card: { backgroundColor: colors.surface, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.border, gap: 12 },
+  title: { fontSize: 16, fontWeight: '700' as const, color: colors.text },
+  label: { fontSize: 14, fontWeight: '600' as const, color: colors.text },
+  detail: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
   details: { flex: 1, minWidth: 0 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  action: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', borderRadius: 8 },
-  add: { alignSelf: 'flex-start', backgroundColor: KwartaColors.surfaceAlt },
+  row: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, alignItems: 'center' as const, gap: 8 },
+  action: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center' as const, borderRadius: 8 },
+  add: { alignSelf: 'flex-start' as const, backgroundColor: colors.surfaceAlt },
   form: { gap: 8 },
-  input: { minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: KwartaColors.border, paddingHorizontal: 12, color: KwartaColors.text },
-  time: { width: 56, textAlign: 'center' },
-  primary: { backgroundColor: KwartaColors.primary },
-  primaryText: { color: KwartaColors.surface, fontWeight: '700' },
-  danger: { color: KwartaColors.destructive, fontSize: 13, fontWeight: '700' },
+  input: { minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, color: colors.text },
+  time: { width: 56, textAlign: 'center' as const },
+  primary: { backgroundColor: colors.primary },
+  primaryText: { color: colors.onPrimary, fontWeight: '700' as const },
+  danger: { color: colors.destructive, fontSize: 13, fontWeight: '700' as const },
 });

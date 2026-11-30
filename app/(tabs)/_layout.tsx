@@ -1,27 +1,30 @@
 import { Tabs } from 'expo-router';
 import { BookOpen, PieChart, ReceiptText, SlidersHorizontal } from 'lucide-react-native';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { TaliMark } from '@/src/components/TaliMark';
 
-import { KwartaColors } from '@/src/constants/theme';
+import { type ThemeColors, useAppTheme, useThemedStyles } from '@/src/constants/theme';
 
 export default function TabLayout() {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: KwartaColors.primary,
-        tabBarInactiveTintColor: KwartaColors.textMuted,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: {
-          backgroundColor: KwartaColors.surface,
-          borderTopColor: KwartaColors.border,
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
         },
         tabBarLabelStyle: { fontWeight: '600' },
         headerStyle: {
-          backgroundColor: KwartaColors.bg,
+          backgroundColor: colors.bg,
         },
         headerTitleStyle: { fontWeight: '800' },
-        headerTintColor: KwartaColors.text,
+        headerTintColor: colors.text,
         headerShadowVisible: false,
       }}
     >
@@ -63,7 +66,7 @@ export default function TabLayout() {
   );
 }
 
-const styles = StyleSheet.create({
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  brandText: { fontSize: 17, fontWeight: '800', color: KwartaColors.text },
+const createStyles = (colors: ThemeColors) => ({
+  brand: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4 },
+  brandText: { fontSize: 17, fontWeight: '800' as const, color: colors.text },
 });

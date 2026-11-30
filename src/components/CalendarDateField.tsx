@@ -1,8 +1,8 @@
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { KwartaColors } from '@/src/constants/theme';
+import { type ThemeColors, useAppTheme, useThemedStyles } from '@/src/constants/theme';
 import { addDays, addMonths, civilDate, formatCalendarDate } from '@/src/domain/calendar';
 import { formatMonthLabel, isLocalDateKey, toLocalDateKey } from '@/src/domain/summary';
 import { Dialog } from './Dialog';
@@ -19,6 +19,8 @@ export function CalendarDateField({ label, value, onChange, disabled, min, max, 
   displayLabel?: string;
   selectMonth?: boolean;
 }) {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(() => `${toLocalDateKey().slice(0, 7)}-01`);
   const selected = isLocalDateKey(value) ? value : null;
@@ -32,19 +34,19 @@ export function CalendarDateField({ label, value, onChange, disabled, min, max, 
         onPress={() => {
           setMonth(`${(selected ?? min ?? max ?? toLocalDateKey()).slice(0, 7)}-01`);
           setOpen(true);
-        }} style={displayLabel ? styles.inlineField : styles.field}>
-        {displayLabel ? null : <CalendarDays size={17} color={KwartaColors.textMuted} />}
+        }} style={[displayLabel ? styles.inlineField : styles.field, disabled && styles.disabled]}>
+        {displayLabel ? null : <CalendarDays size={17} color={colors.textMuted} />}
         <Text style={displayLabel ? styles.inlineText : styles.text}>{displayLabel ?? (selected ? formatCalendarDate(selected) : label)}</Text>
       </Pressable>
       <Dialog visible={open} onClose={close}>
         <Text accessibilityRole="header" style={styles.title}>{label}</Text>
         <View style={styles.heading}>
           <Pressable accessibilityRole="button" accessibilityLabel={selectMonth ? 'Previous calendar year' : 'Previous calendar month'} style={styles.nav} onPress={() => setMonth(addMonths(month, selectMonth ? -12 : -1))}>
-            <ChevronLeft size={20} color={KwartaColors.text} />
+            <ChevronLeft size={20} color={colors.text} />
           </Pressable>
           <Text accessibilityLiveRegion="polite" style={styles.title}>{selectMonth ? month.slice(0, 4) : formatMonthLabel(month.slice(0, 7))}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel={selectMonth ? 'Next calendar year' : 'Next calendar month'} style={styles.nav} onPress={() => setMonth(addMonths(month, selectMonth ? 12 : 1))}>
-            <ChevronRight size={20} color={KwartaColors.text} />
+            <ChevronRight size={20} color={colors.text} />
           </Pressable>
         </View>
         {selectMonth ? <View style={styles.grid}>
@@ -84,21 +86,32 @@ export function CalendarDateField({ label, value, onChange, disabled, min, max, 
   );
 }
 
-const styles = StyleSheet.create({
-  field: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderRadius: 10, borderColor: KwartaColors.border, backgroundColor: KwartaColors.surface },
-  inlineField: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  inlineText: { color: KwartaColors.text, fontSize: 15, fontWeight: '700', textAlign: 'center' },
-  heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  nav: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 16, fontWeight: '700', color: KwartaColors.text },
-  text: { fontSize: 14, color: KwartaColors.text, flexShrink: 1 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  cell: { width: '14.28%', minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
-  monthCell: { width: '33.33%', minHeight: 44 },
-  weekday: { textAlign: 'center', color: KwartaColors.textMuted, minHeight: 25 },
-  muted: { color: KwartaColors.textMuted },
-  selected: { backgroundColor: KwartaColors.primary },
-  selectedText: { color: KwartaColors.surface, fontWeight: '700' },
+const createStyles = (colors: ThemeColors) => ({
+  field: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 8,
+    minHeight: 44,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderRadius: 10,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  inlineField: { flex: 1, minHeight: 44, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 4 },
+  inlineText: { color: colors.text, fontSize: 15, fontWeight: '700' as const, textAlign: 'center' as const },
+  heading: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const },
+  nav: { width: 44, minHeight: 44, alignItems: 'center' as const, justifyContent: 'center' as const },
+  title: { fontSize: 16, fontWeight: '700' as const, color: colors.text },
+  text: { fontSize: 14, color: colors.text, flexShrink: 1 },
+  grid: { flexDirection: 'row' as const, flexWrap: 'wrap' as const },
+  cell: { width: '14.28%' as const, minHeight: 40, alignItems: 'center' as const, justifyContent: 'center' as const, borderRadius: 8 },
+  monthCell: { width: '33.33%' as const, minHeight: 44 },
+  weekday: { textAlign: 'center' as const, color: colors.textMuted, minHeight: 25 },
+  muted: { color: colors.textMuted },
+  selected: { backgroundColor: colors.primary },
+  selectedText: { color: colors.onPrimary, fontWeight: '700' as const },
   disabled: { opacity: 0.4 },
   cancelButton: {
     minHeight: 44,
@@ -106,17 +119,17 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: KwartaColors.border,
-    backgroundColor: KwartaColors.surfaceAlt,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceAlt,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   cancelButtonPressed: {
-    backgroundColor: KwartaColors.primarySoft,
+    backgroundColor: colors.primarySoft,
   },
   cancelButtonText: {
     fontSize: 14,
-    fontWeight: '700',
-    color: KwartaColors.text,
+    fontWeight: '700' as const,
+    color: colors.text,
   },
 });

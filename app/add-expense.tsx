@@ -2,11 +2,8 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronDown } from 'lucide-react-native';
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -15,8 +12,8 @@ import {
 import { CategoryIcon } from '@/src/components/CategoryIcon';
 import { CalendarDateField } from '@/src/components/CalendarDateField';
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';
-import { transactionFormStyles as form } from '@/src/components/transactionFormStyles';
-import { KwartaColors } from '@/src/constants/theme';
+import { useTransactionFormStyles } from '@/src/components/transactionFormStyles';
+import { type ThemeColors, useAppTheme, useThemedStyles } from '@/src/constants/theme';
 import { formatCalendarDate } from '@/src/domain/calendar';
 import { formatCentavos, getCurrencySymbol, parseAmountToCentavos } from '@/src/domain/money';
 import { isLocalDateKey, toLocalDateKey } from '@/src/domain/summary';
@@ -24,6 +21,9 @@ import { useKwartaStore } from '@/src/store/useKwartaStore';
 
 export default function AddExpenseModal() {
   const router = useRouter();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
+  const form = useTransactionFormStyles();
   const params = useLocalSearchParams<{ id?: string }>();
   const editingId = typeof params.id === 'string' ? params.id : undefined;
 
@@ -122,19 +122,16 @@ export default function AddExpenseModal() {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.screen}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <View style={styles.screen}>
       <Stack.Screen options={{ title: existingExpense ? 'Edit Expense' : 'Log Expense' }} />
-      <ScrollView contentContainerStyle={form.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={form.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <Text style={form.label}>Amount ({symbol})</Text>
         <TextInput accessibilityLabel="Expense amount" value={amountText}
           onChangeText={(value) => { setAmountText(value); setError(null); }}
           editable={!saving} autoFocus={!existingExpense}
           keyboardType={wholeAmounts ? 'number-pad' : 'decimal-pad'}
           placeholder={wholeAmounts ? '0' : '0.00'}
-          placeholderTextColor={KwartaColors.textMuted} selectionColor={KwartaColors.textMuted}
+          placeholderTextColor={colors.textMuted} selectionColor={colors.textMuted}
           style={[form.input, form.amount]} />
         {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
 
@@ -147,7 +144,7 @@ export default function AddExpenseModal() {
             onPress={() => setCategoryOpen(!categoryOpen)} style={styles.categoryOption}>
             {selectedCategory ? <CategoryIcon icon={selectedCategory.icon} size={16} badgeSize={30} /> : null}
             <Text style={styles.categoryOptionLabel}>{selectedCategory?.name ?? 'Choose a category'}</Text>
-            <ChevronDown size={16} color={KwartaColors.textMuted} />
+            <ChevronDown size={16} color={colors.textMuted} />
           </Pressable>
           {categoryOpen ? (
             <View style={styles.categoryMenu}>
@@ -174,8 +171,8 @@ export default function AddExpenseModal() {
             value={note}
             onChangeText={setNote}
             placeholder="e.g. Lunch, Jeepney fare, Groceries"
-            placeholderTextColor={KwartaColors.textMuted}
-            selectionColor={KwartaColors.textMuted}
+            placeholderTextColor={colors.textMuted}
+            selectionColor={colors.textMuted}
             style={form.input}
           />
         </View>
@@ -207,29 +204,39 @@ export default function AddExpenseModal() {
         onConfirm={removeExpense}
         error={deleteError}
       />
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  categoryOption: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, backgroundColor: KwartaColors.surface, borderWidth: 1, borderColor: KwartaColors.border, borderRadius: 10 },
-  categoryOptionLabel: { flex: 1, color: KwartaColors.text, fontSize: 14, fontWeight: '600' },
-  categoryMenu: { borderWidth: 1, borderColor: KwartaColors.border, borderRadius: 10, overflow: 'hidden' },
+const createStyles = (colors: ThemeColors) => ({
+  categoryOption: {
+    minHeight: 48,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 8,
+    paddingHorizontal: 12,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+  },
+  categoryOptionLabel: { flex: 1, color: colors.text, fontSize: 14, fontWeight: '600' as const },
+  categoryMenu: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, overflow: 'hidden' as const },
   menuOption: { borderWidth: 0, borderRadius: 0 },
-  selectedOption: { backgroundColor: KwartaColors.primarySoft },
+  selectedOption: { backgroundColor: colors.primarySoft },
   screen: {
     flex: 1,
-    backgroundColor: KwartaColors.bg,
+    backgroundColor: colors.bg,
   },
   errorText: {
     fontSize: 13,
-    fontWeight: '600',
-    color: KwartaColors.danger,
+    fontWeight: '600' as const,
+    color: colors.destructive,
   },
   section: {
     gap: 8,
   },
   saveBtnPressed: {
-    backgroundColor: KwartaColors.primaryDark,
+    backgroundColor: colors.primaryDark,
   },
 });

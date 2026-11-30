@@ -1,35 +1,58 @@
-export const KwartaColors = {
-  bg: '#F5F5F5',
-  surface: '#FFFFFF',
-  surfaceAlt: '#EEEEEE',
-  border: '#DEDEDE',
-  text: '#1C1C1C',
-  textMuted: '#595959',
-  primary: '#292929',
-  primarySoft: '#E6E6E6',
-  primaryDark: '#171717',
-  warning: '#555555',
-  danger: '#303030',
-  earnings: '#123725',
-  destructive: '#641D23',
+import { useMemo } from 'react';
+import { StyleSheet, useColorScheme, type ImageStyle, type TextStyle, type ViewStyle } from 'react-native';
+
+import { useKwartaStore } from '@/src/store/useKwartaStore';
+import {
+  CATEGORY_ICON_OPTIONS,
+  DarkKwartaColors,
+  KwartaColors,
+  LightKwartaColors,
+  categoryChartShade,
+  getThemeColors,
+  resolveColorScheme,
+  type ResolvedColorScheme,
+  type ThemeColors,
+} from './palette';
+
+export {
+  CATEGORY_ICON_OPTIONS,
+  DarkKwartaColors,
+  KwartaColors,
+  LightKwartaColors,
+  categoryChartShade,
+  getThemeColors,
+  resolveColorScheme,
+  type ResolvedColorScheme,
+  type ThemeColors,
 };
 
-export const CATEGORY_ICON_OPTIONS = [
-  'utensils',
-  'car',
-  'shopping-basket',
-  'zap',
-  'coffee',
-  'shopping-bag',
-  'heart-pulse',
-  'user',
-  'home',
-  'gamepad-2',
-  'book-open',
-] as const;
+export interface AppTheme {
+  scheme: ResolvedColorScheme;
+  isDark: boolean;
+  colors: ThemeColors;
+}
 
-const chartShades = [KwartaColors.destructive, '#823039', '#9D4750', '#B7636C', '#CD858D', '#E0AAB0'];
+/** Resolves the active light or dark theme from user preference and system appearance. */
+export function useAppTheme(): AppTheme {
+  const themeMode = useKwartaStore((state) => state.settings.themeMode);
+  const systemScheme = useColorScheme();
 
-export function categoryChartShade(index: number): string {
-  return chartShades[index % chartShades.length];
+  return useMemo(() => {
+    const scheme = resolveColorScheme(themeMode, systemScheme);
+    return {
+      scheme,
+      isDark: scheme === 'dark',
+      colors: getThemeColors(scheme),
+    };
+  }, [themeMode, systemScheme]);
+}
+
+type NamedStyles<T> = { [P in keyof T]: ViewStyle | TextStyle | ImageStyle };
+
+/** Memoizes a StyleSheet against the active theme colors. */
+export function useThemedStyles<T extends NamedStyles<T>>(
+  factory: (colors: ThemeColors) => T,
+): T {
+  const { colors } = useAppTheme();
+  return useMemo(() => StyleSheet.create(factory(colors)), [colors, factory]);
 }

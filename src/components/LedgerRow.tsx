@@ -1,7 +1,7 @@
 import { ChevronRight, DollarSign, Euro, JapaneseYen, PhilippinePeso } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { KwartaColors } from '@/src/constants/theme';
+import { type ThemeColors, useAppTheme, useThemedStyles } from '@/src/constants/theme';
 import { formatCentavos } from '@/src/domain/money';
 import type { CurrencyCode } from '@/src/domain/types';
 import { CategoryIcon } from './CategoryIcon';
@@ -25,6 +25,8 @@ const CURRENCY_ICONS = {
 } as const;
 
 export function LedgerRow({ kind, title, detail, categoryIcon, amountCentavos, currency, onPress }: LedgerRowProps) {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const incoming = kind === 'income';
   const amount = formatCentavos(incoming ? amountCentavos : -amountCentavos, currency, { showSign: true });
   const CurrencyIcon = CURRENCY_ICONS[currency] ?? PhilippinePeso;
@@ -38,7 +40,7 @@ export function LedgerRow({ kind, title, detail, categoryIcon, amountCentavos, c
       >
         {incoming ? (
           <View style={styles.icon}>
-            <CurrencyIcon size={18} color={KwartaColors.earnings} strokeWidth={2.1} />
+            <CurrencyIcon size={18} color={colors.earnings} strokeWidth={2.1} />
           </View>
         ) : (
           <CategoryIcon icon={categoryIcon ?? 'circle-ellipsis'} badgeSize={34} />
@@ -48,36 +50,36 @@ export function LedgerRow({ kind, title, detail, categoryIcon, amountCentavos, c
           {detail ? <Text style={styles.detail} numberOfLines={1}>{detail}</Text> : null}
         </View>
         <Text style={[styles.amount, incoming ? styles.earningsAmount : styles.expenseAmount]}>{amount}</Text>
-        <ChevronRight size={16} color={KwartaColors.textMuted} />
+        <ChevronRight size={16} color={colors.textMuted} />
       </Pressable>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', backgroundColor: KwartaColors.surface },
+const createStyles = (colors: ThemeColors) => ({
+  row: { flexDirection: 'row' as const, alignItems: 'center' as const, backgroundColor: colors.surface },
   main: {
     flex: 1,
     minHeight: 58,
     paddingHorizontal: 12,
     paddingVertical: 9,
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 10,
   },
-  pressed: { backgroundColor: KwartaColors.surfaceAlt },
+  pressed: { backgroundColor: colors.surfaceAlt },
   icon: {
     width: 34,
     height: 34,
     borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: KwartaColors.surfaceAlt,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    backgroundColor: colors.surfaceAlt,
   },
   details: { flex: 1, minWidth: 0 },
-  title: { color: KwartaColors.text, fontSize: 14, fontWeight: '700' },
-  detail: { color: KwartaColors.textMuted, fontSize: 12, marginTop: 3 },
-  amount: { color: KwartaColors.text, fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  earningsAmount: { color: KwartaColors.earnings },
-  expenseAmount: { color: KwartaColors.destructive },
+  title: { color: colors.text, fontSize: 14, fontWeight: '700' as const },
+  detail: { color: colors.textMuted, fontSize: 12, marginTop: 3 },
+  amount: { color: colors.text, fontSize: 14, fontWeight: '700' as const, fontVariant: ['tabular-nums' as const] },
+  earningsAmount: { color: colors.earnings },
+  expenseAmount: { color: colors.destructive },
 });

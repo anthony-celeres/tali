@@ -13,9 +13,9 @@ import {
   Zap,
 } from 'lucide-react-native';
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
-import { KwartaColors } from '@/src/constants/theme';
+import { type ThemeColors, useAppTheme, useThemedStyles } from '@/src/constants/theme';
 
 interface CategoryIconProps {
   icon: string;
@@ -24,6 +24,8 @@ interface CategoryIconProps {
 }
 
 export function CategoryIcon({ icon, size = 18, badgeSize = 38 }: CategoryIconProps) {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const IconComponent = (() => {
     switch (icon) {
       case 'utensils':
@@ -64,15 +66,15 @@ export function CategoryIcon({ icon, size = 18, badgeSize = 38 }: CategoryIconPr
         },
       ]}
     >
-      <IconComponent size={size} color={KwartaColors.textMuted} strokeWidth={2.1} />
+      <IconComponent size={size} color={colors.textMuted} strokeWidth={2.1} />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => ({
   badge: {
-    backgroundColor: KwartaColors.surfaceAlt,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: colors.surfaceAlt,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
 });

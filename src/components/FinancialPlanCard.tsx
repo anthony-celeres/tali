@@ -1,6 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { KwartaColors } from '@/src/constants/theme';
+import { type ThemeColors, useThemedStyles } from '@/src/constants/theme';
 import { hasForecastHistory } from '@/src/domain/advisory';
 import type { computeFinancialPlan } from '@/src/domain/financialPlan';
 import { formatCentavos } from '@/src/domain/money';
@@ -11,6 +11,7 @@ export function FinancialPlanCard({ plan, currency }: {
   plan: NonNullable<ReturnType<typeof computeFinancialPlan>>;
   currency: CurrencyCode;
 }) {
+  const styles = useThemedStyles(createStyles);
   const { budget, forecast, daysRemaining } = plan;
   const money = (amount: number) => formatCentavos(Math.round(amount), currency);
   const date = (key: string | null) => key ? formatCalendarDate(key) : 'Not projected this cycle';
@@ -55,11 +56,11 @@ export function FinancialPlanCard({ plan, currency }: {
   );
 }
 
-const styles = StyleSheet.create({
-  card: { backgroundColor: KwartaColors.surface, borderColor: KwartaColors.border, borderWidth: 1, borderRadius: 16, padding: 16, gap: 9 },
-  section: { borderTopWidth: 1, borderColor: KwartaColors.border, marginTop: 5, paddingTop: 12, gap: 9 },
-  title: { color: KwartaColors.text, fontSize: 16, fontWeight: '700' },
-  row: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 12, rowGap: 2 },
-  label: { color: KwartaColors.textMuted, fontSize: 13, lineHeight: 19, flexShrink: 1 },
-  value: { color: KwartaColors.text, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
+const createStyles = (colors: ThemeColors) => ({
+  card: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 16, padding: 16, gap: 9 },
+  section: { borderTopWidth: 1, borderColor: colors.border, marginTop: 5, paddingTop: 12, gap: 9 },
+  title: { color: colors.text, fontSize: 16, fontWeight: '700' as const },
+  row: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, flexWrap: 'wrap' as const, columnGap: 12, rowGap: 2 },
+  label: { color: colors.textMuted, fontSize: 13, lineHeight: 19, flexShrink: 1 },
+  value: { color: colors.text, fontSize: 13, fontWeight: '700' as const, fontVariant: ['tabular-nums' as const] },
 });

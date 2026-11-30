@@ -3,6 +3,7 @@ import type { AppSettings, BudgetConfig, Category, Expense, IncomeEntry } from '
 
 export const DEFAULT_SETTINGS: AppSettings = {
   currency: 'PHP',
+  themeMode: 'system',
   budgetCentavos: 0,
   budgetPeriod: 'monthly',
   budgetStartDate: null,

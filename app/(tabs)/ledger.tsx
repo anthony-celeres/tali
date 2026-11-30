@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
-import { KwartaColors } from '@/src/constants/theme';
+import { type ThemeColors, useThemedStyles } from '@/src/constants/theme';
 import { formatCalendarDate } from '@/src/domain/calendar';
 import type { LedgerEntry } from '@/src/domain/ledger';
 import { formatCentavos } from '@/src/domain/money';
@@ -17,6 +17,7 @@ interface AccountingRow {
 }
 
 export default function LedgerScreen() {
+  const styles = useThemedStyles(createStyles);
   const settings = useKwartaStore((state) => state.settings);
   const expenses = useKwartaStore((state) => state.expenses);
   const income = useKwartaStore((state) => state.income);
@@ -146,57 +147,57 @@ export default function LedgerScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => ({
   screen: {
     flex: 1,
-    backgroundColor: KwartaColors.bg,
+    backgroundColor: colors.bg,
   },
   content: {
     padding: 16,
     paddingBottom: 40,
-    alignSelf: 'center',
+    alignSelf: 'center' as const,
     maxWidth: 620,
-    width: '100%',
+    width: '100%' as const,
     gap: 14,
   },
   emptyCard: {
     borderRadius: 16,
     padding: 18,
-    backgroundColor: KwartaColors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: KwartaColors.border,
+    borderColor: colors.border,
   },
   emptyText: {
     fontSize: 14,
-    color: KwartaColors.textMuted,
+    color: colors.textMuted,
     lineHeight: 20,
   },
   ledgerCard: {
     borderRadius: 16,
     padding: 16,
-    backgroundColor: KwartaColors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: KwartaColors.border,
+    borderColor: colors.border,
     gap: 12,
   },
   ledgerTitle: {
     fontSize: 17,
-    fontWeight: '800',
-    color: KwartaColors.text,
+    fontWeight: '800' as const,
+    color: colors.text,
   },
   table: {
     minWidth: 560,
   },
   row: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: KwartaColors.border,
+    borderBottomColor: colors.border,
     gap: 8,
   },
   headerRow: {
-    backgroundColor: KwartaColors.surfaceAlt,
+    backgroundColor: colors.surfaceAlt,
     borderRadius: 8,
     paddingHorizontal: 8,
     borderBottomWidth: 0,
@@ -204,20 +205,20 @@ const styles = StyleSheet.create({
   footerRow: {
     borderBottomWidth: 0,
     borderTopWidth: 2,
-    borderTopColor: KwartaColors.border,
+    borderTopColor: colors.border,
     paddingTop: 12,
   },
   cell: {
     fontSize: 13,
-    color: KwartaColors.text,
+    color: colors.text,
   },
   headerText: {
     fontSize: 12,
-    fontWeight: '700',
-    color: KwartaColors.textMuted,
+    fontWeight: '700' as const,
+    color: colors.textMuted,
   },
   footerText: {
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   colDate: {
     width: 105,
@@ -227,18 +228,18 @@ const styles = StyleSheet.create({
   },
   colAmount: {
     width: 90,
-    textAlign: 'right',
-    fontVariant: ['tabular-nums'],
+    textAlign: 'right' as const,
+    fontVariant: ['tabular-nums' as const],
   },
   debitText: {
-    color: KwartaColors.earnings,
-    fontWeight: '600',
+    color: colors.earnings,
+    fontWeight: '600' as const,
   },
   creditText: {
-    color: KwartaColors.destructive,
-    fontWeight: '600',
+    color: colors.destructive,
+    fontWeight: '600' as const,
   },
   balanceText: {
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
 });
