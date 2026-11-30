@@ -1,4 +1,5 @@
-import { Download, Plus, RotateCcw, Trash2, X } from 'lucide-react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import { Download, Pencil, Plus, RefreshCw, Trash2, Upload, X } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import {
   Platform,
@@ -19,9 +20,9 @@ import { BUDGET_PERIODS, estimateBudgetLimits, getBudgetLimits, getDashboardBudg
 import { toLocalDateKey } from '@/src/domain/summary';
 import { parseWalletAmount } from '@/src/domain/wallet';
 import { CategoryIcon } from '@/src/components/CategoryIcon';
-import { CATEGORY_ICON_OPTIONS, KwartaColors } from '@/src/constants/theme';
+import { CATEGORY_ICON_OPTIONS, type ThemeColors, useAppTheme, useThemedStyles } from '@/src/constants/theme';
 import { formatCentavos, getCurrencySymbol } from '@/src/domain/money';
-import type { BudgetLimits, CurrencyCode } from '@/src/domain/types';
+import type { BudgetLimits, CurrencyCode, ThemeMode } from '@/src/domain/types';
 import { buildTransactionsCsv } from '@/src/services/exportService';
 import { useKwartaStore } from '@/src/store/useKwartaStore';
 
@@ -34,19 +35,32 @@ function toBudgetInputs(limits: BudgetLimits): Record<EditableBudgetPeriod, stri
 }
 
 const CURRENCIES: CurrencyCode[] = ['PHP', 'USD', 'EUR', 'JPY', 'SGD'];
+const THEME_MODES: { value: ThemeMode; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
 
 export default function SettingsScreen() {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const settings = useKwartaStore((s) => s.settings);
   const categories = useKwartaStore((s) => s.categories);
   const expenses = useKwartaStore((s) => s.expenses);
   const income = useKwartaStore((s) => s.income);
   const updateCurrency = useKwartaStore((s) => s.updateCurrency);
+  const updateThemeMode = useKwartaStore((s) => s.updateThemeMode);
   const updateBudget = useKwartaStore((s) => s.updateBudget);
   const addCategory = useKwartaStore((s) => s.addCategory);
   const deleteCategory = useKwartaStore((s) => s.deleteCategory);
   const resetFinancialData = useKwartaStore((s) => s.resetFinancialData);
-  const loadSampleData = useKwartaStore((s) => s.loadSampleData);
+  const importTransactionsCsv = useKwartaStore((s) => s.importTransactionsCsv);
+  const [importingCsv, setImportingCsv] = useState(false);
 
+  const hasSavedBudget =
+    settings.budgetCentavos > 0 ||
+    Object.values(getBudgetLimits(settings)).some((value) => (value ?? 0) > 0);
+  const [isEditingBudget, setIsEditingBudget] = useState(!hasSavedBudget);
   const [budgetInputs, setBudgetInputs] = useState(() => toBudgetInputs(getBudgetLimits(settings)));
   const [focusedBudget, setFocusedBudget] = useState<EditableBudgetPeriod | null>(null);
   const [budgetStart, setBudgetStart] = useState(settings.budgetStartDate ?? (settings.budgetCentavos > 0 ? `${toLocalDateKey().slice(0, 7)}-01` : toLocalDateKey()));
@@ -100,10 +114,13 @@ export default function SettingsScreen() {
     setBudgetError(null);
     try {
       const dashboardBudget = getDashboardBudget(limits);
-      await updateBudget({ ...dashboardBudget, budgetLimits: limits, budgetStartDate: dashboardBudget.budgetCentavos ? budgetStart : null });
+      const nextStart = dashboardBudget.budgetCentavos ? budgetStart : null;
+      await updateBudget({ ...dashboardBudget, budgetLimits: limits, budgetStartDate: nextStart });
       setBudgetInputs(toBudgetInputs(limits));
+      setBudgetStart(nextStart ?? toLocalDateKey());
       setBudgetReview(null);
-      setStatusMessage(dashboardBudget.budgetCentavos ? 'Budget saved.' : 'Budget cleared.');
+      setIsEditingBudget(!dashboardBudget.budgetCentavos);
+      setStatusMessage(dashboardBudget.budgetCentavos ? 'Budget and start date saved.' : 'Budget cleared.');
     } catch {
       setBudgetError('Could not save the budget. Try again.');
     } finally {
@@ -149,6 +166,7 @@ export default function SettingsScreen() {
       setBudgetInputs(toBudgetInputs({}));
       setBudgetStart(toLocalDateKey());
       setBudgetError(null);
+      setIsEditingBudget(true);
       setStatusMessage('Financial data reset.');
       setShowReset(false);
     } catch {
@@ -160,7 +178,7 @@ export default function SettingsScreen() {
 
   const handleAddCategory = async () => {
     if (!newCatName.trim()) return;
-    await addCategory(newCatName, newCatIcon, KwartaColors.textMuted);
+    await addCategory(newCatName, newCatIcon, colors.textMuted);
     setNewCatName('');
     setStatusMessage('Category added');
   };
@@ -188,21 +206,72 @@ export default function SettingsScreen() {
     }
   };
 
+  const handleUploadCsv = async () => {
+    if (importingCsv) return;
+    setImportingCsv(true);
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['text/csv', 'text/comma-separated-values', 'application/csv', '*/*'],
+        copyToCacheDirectory: true,
+      });
+      if (result.canceled || !result.assets?.length) return;
+      const asset = result.assets[0];
+      const csvText = asset.file
+        ? await asset.file.text()
+        : await (await fetch(asset.uri)).text();
+      const { importedCount, skipped } = await importTransactionsCsv(csvText, colors.textMuted);
+      if (importedCount === 0) {
+        setStatusMessage(skipped > 0 ? 'All rows in this CSV were already imported or invalid.' : 'No transactions found in CSV.');
+      } else {
+        setStatusMessage(
+          `Imported ${importedCount} transaction${importedCount === 1 ? '' : 's'}${skipped > 0 ? ` (${skipped} skipped)` : ''}.`,
+        );
+      }
+    } catch (err) {
+      setStatusMessage(err instanceof Error ? err.message : 'Could not import CSV. Try again.');
+    } finally {
+      setImportingCsv(false);
+    }
+  };
+
   return (
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
     >
       {notification ? (
         <View style={styles.toast}>
           <Text accessibilityLiveRegion="polite" style={styles.toastText}>{notification.message}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Dismiss notification" onPress={() => setNotification(null)} style={styles.toastDismiss}>
-            <X size={16} color={KwartaColors.primaryDark} />
+            <X size={16} color={colors.primaryDark} />
           </Pressable>
         </View>
       ) : null}
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>Appearance</Text>
+        <View style={styles.currencyRow}>
+          {THEME_MODES.map(({ value, label }) => {
+            const active = (settings.themeMode ?? 'system') === value;
+            return (
+              <Pressable
+                key={value}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => updateThemeMode(value)}
+                style={[styles.currencyChip, active && styles.currencyChipActive]}
+              >
+                <Text style={[styles.currencyText, active && styles.currencyTextActive]}>
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
 
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Currency</Text>
@@ -226,12 +295,34 @@ export default function SettingsScreen() {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Budget</Text>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Budget</Text>
+          {!isEditingBudget ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Edit Budget"
+              onPress={() => {
+                setBudgetError(null);
+                setIsEditingBudget(true);
+              }}
+              style={styles.editBtn}
+            >
+              <Pencil size={14} color={colors.text} />
+              <Text style={styles.editBtnText}>Edit</Text>
+            </Pressable>
+          ) : null}
+        </View>
         <View style={styles.budgetRow}>
           {BUDGET_PERIODS.map((period) => (
             <View key={period} style={styles.budgetField}>
               <Text style={styles.budgetLabel}>{PERIOD_LABELS[period]}</Text>
-              <View style={[styles.amountBox, focusedBudget === period && styles.amountBoxFocused]}>
+              <View
+                style={[
+                  styles.amountBox,
+                  !isEditingBudget && styles.amountBoxLocked,
+                  isEditingBudget && focusedBudget === period && styles.amountBoxFocused,
+                ]}
+              >
                 <Text accessible={false} aria-hidden style={styles.currencyPrefix}>{getCurrencySymbol(settings.currency)}</Text>
                 <TextInput
                   nativeID={`budget-amount-${period}`}
@@ -240,28 +331,52 @@ export default function SettingsScreen() {
                   onChangeText={(value) => setBudgetInputs((current) => ({ ...current, [period]: value }))}
                   onFocus={() => setFocusedBudget(period)}
                   onBlur={() => setFocusedBudget(null)}
-                  editable={!budgetSaving}
+                  editable={isEditingBudget && !budgetSaving}
                   keyboardType={settings.currency === 'JPY' ? 'number-pad' : 'decimal-pad'}
                   placeholder={settings.currency === 'JPY' ? '0' : '0.00'}
-                  placeholderTextColor={KwartaColors.textMuted}
+                  placeholderTextColor={colors.textMuted}
                   underlineColorAndroid="transparent"
-                  style={styles.amountInput}
+                  style={[styles.amountInput, !isEditingBudget && styles.amountInputLocked]}
                 />
               </View>
             </View>
           ))}
         </View>
         <Text style={styles.archiveBtnText}>Monitoring start date</Text>
-        <CalendarDateField label="Monitoring start date" value={budgetStart} onChange={setBudgetStart} />
+        <CalendarDateField
+          label="Monitoring start date"
+          value={budgetStart}
+          onChange={setBudgetStart}
+          disabled={!isEditingBudget || budgetSaving}
+        />
         {budgetError && !budgetReview ? <Text accessibilityRole="alert" style={styles.dangerText}>{budgetError}</Text> : null}
-        <Pressable
-          accessibilityRole="button"
-          disabled={budgetSaving}
-          onPress={handleSaveBudget}
-          style={({ pressed }) => [styles.primaryBtn, styles.saveGreenBtn, pressed && styles.saveGreenBtnPressed]}
-        >
-          <Text style={[styles.primaryBtnText, styles.saveGreenBtnText]}>{budgetSaving ? 'Saving…' : 'Save Budget'}</Text>
-        </Pressable>
+        {isEditingBudget ? (
+          <View style={styles.budgetActions}>
+            <Pressable
+              accessibilityRole="button"
+              disabled={budgetSaving}
+              onPress={handleSaveBudget}
+              style={({ pressed }) => [styles.primaryBtn, styles.saveBudgetBtn, styles.saveBudgetFlex, pressed && styles.saveBudgetBtnPressed]}
+            >
+              <Text style={styles.primaryBtnText}>{budgetSaving ? 'Saving…' : 'Save Budget'}</Text>
+            </Pressable>
+            {hasSavedBudget ? (
+              <Pressable
+                accessibilityRole="button"
+                disabled={budgetSaving}
+                onPress={() => {
+                  setBudgetInputs(toBudgetInputs(getBudgetLimits(settings)));
+                  setBudgetStart(settings.budgetStartDate ?? `${toLocalDateKey().slice(0, 7)}-01`);
+                  setBudgetError(null);
+                  setIsEditingBudget(false);
+                }}
+                style={styles.cancelBudgetBtn}
+              >
+                <Text style={styles.secondaryBtnText}>Cancel</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
       </View>
 
       {/* Categories */}
@@ -273,12 +388,12 @@ export default function SettingsScreen() {
             value={newCatName}
             onChangeText={setNewCatName}
             placeholder="New category name"
-            placeholderTextColor={KwartaColors.textMuted}
-            selectionColor={KwartaColors.textMuted}
+            placeholderTextColor={colors.textMuted}
+            selectionColor={colors.textMuted}
             style={[styles.input, { flex: 1 }]}
           />
-          <Pressable accessibilityRole="button" accessibilityLabel="Add new category" onPress={handleAddCategory} style={styles.primaryBtn}>
-            <Plus size={18} color={KwartaColors.surface} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Add new category" onPress={handleAddCategory} style={[styles.primaryBtn, styles.addCategoryBtn]}>
+            <Plus size={18} color={colors.onEarnings} />
           </Pressable>
         </View>
 
@@ -321,31 +436,37 @@ export default function SettingsScreen() {
 
       <RemindersSettings />
 
-      {/* Offline Backup & Data */}
+      {/* Backup and Data */}
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Local Backup & Data</Text>
+        <Text style={styles.sectionTitle}>Backup and Data</Text>
         <View style={styles.actionStack}>
           <Pressable accessibilityRole="button" onPress={handleExportCsv} style={styles.secondaryBtn}>
-            <Download size={16} color={KwartaColors.text} />
+            <Download size={16} color={colors.text} />
             <Text style={styles.secondaryBtnText}>Download CSV Export</Text>
           </Pressable>
 
           <Pressable
             accessibilityRole="button"
-            onPress={async () => {
-              await loadSampleData();
-              const nextSettings = useKwartaStore.getState().settings;
-              setBudgetInputs(toBudgetInputs(getBudgetLimits(nextSettings)));
-              setBudgetStart(nextSettings.budgetStartDate ?? toLocalDateKey());
-              setBudgetError(null);
-              setStatusMessage('Sample data loaded');
-            }}
+            disabled={importingCsv}
+            onPress={handleUploadCsv}
             style={styles.secondaryBtn}
           >
-            <RotateCcw size={16} color={KwartaColors.text} />
-            <Text style={styles.secondaryBtnText}>Load Sample Data</Text>
+            <Upload size={16} color={colors.text} />
+            <Text style={styles.secondaryBtnText}>{importingCsv ? 'Uploading CSV…' : 'Upload CSV'}</Text>
           </Pressable>
 
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: true }}
+            disabled
+            style={[styles.secondaryBtn, styles.disabledBtn]}
+          >
+            <RefreshCw size={16} color={colors.textMuted} />
+            <Text style={[styles.secondaryBtnText, styles.disabledBtnText]}>Sync Data</Text>
+            <View style={styles.soonBadge}>
+              <Text style={styles.soonBadgeText}>Coming soon</Text>
+            </View>
+          </Pressable>
         </View>
       </View>
       <View style={styles.card}>
@@ -356,7 +477,7 @@ export default function SettingsScreen() {
           setShowReset(true);
         }} style={[styles.secondaryBtn, styles.dangerBtn]}>
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dangerBorder]} />
-          <Trash2 size={16} color={KwartaColors.destructive} />
+          <Trash2 size={16} color={colors.destructive} />
           <Text style={[styles.secondaryBtnText, styles.dangerText]}>Reset Financial Data</Text>
         </Pressable>
       </View>
@@ -413,11 +534,11 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  resetConfirmLabel: { fontSize: 13, fontWeight: '600', color: KwartaColors.text },
+const createStyles = (colors: ThemeColors) => ({
+  resetConfirmLabel: { fontSize: 13, fontWeight: '600' as const, color: colors.text },
   screen: {
     flex: 1,
-    backgroundColor: KwartaColors.bg,
+    backgroundColor: colors.bg,
   },
   content: {
     padding: 16,
@@ -425,124 +546,157 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   toast: {
-    backgroundColor: KwartaColors.primarySoft,
+    backgroundColor: colors.primarySoft,
     paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 8,
     borderRadius: 12,
   },
   toastText: {
     flex: 1,
     fontSize: 13,
-    fontWeight: '700',
-    color: KwartaColors.primaryDark,
+    fontWeight: '700' as const,
+    color: colors.primaryDark,
   },
-  toastDismiss: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  toastDismiss: { minWidth: 44, minHeight: 44, alignItems: 'center' as const, justifyContent: 'center' as const },
   card: {
-    backgroundColor: KwartaColors.surface,
+    backgroundColor: colors.surface,
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: KwartaColors.border,
+    borderColor: colors.border,
     gap: 12,
+  },
+  sectionHeader: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+  },
+  editBtn: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: colors.surfaceAlt,
+  },
+  editBtnText: {
+    fontSize: 13,
+    fontWeight: '700' as const,
+    color: colors.text,
   },
   sectionTitle: {
     fontSize: 16,
-    fontWeight: '700',
-    color: KwartaColors.text,
+    fontWeight: '700' as const,
+    color: colors.text,
   },
   currencyRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: 8,
   },
   currencyChip: {
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 10,
-    backgroundColor: KwartaColors.surfaceAlt,
+    backgroundColor: colors.surfaceAlt,
   },
   currencyChipActive: {
-    backgroundColor: KwartaColors.primary,
+    backgroundColor: colors.earningsBg,
   },
   currencyText: {
     fontSize: 13,
-    fontWeight: '700',
-    color: KwartaColors.textMuted,
+    fontWeight: '700' as const,
+    color: colors.textMuted,
   },
   currencyTextActive: {
-    color: '#FFFFFF',
+    color: colors.onEarnings,
   },
   budgetRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: 10,
   },
   budgetField: { flexBasis: 88, flexGrow: 1, gap: 6 },
-  budgetLabel: { color: KwartaColors.text, fontSize: 13, fontWeight: '700' },
+  budgetLabel: { color: colors.text, fontSize: 13, fontWeight: '700' as const },
   amountBox: {
     minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: KwartaColors.border,
-    backgroundColor: KwartaColors.bg,
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
   },
-  amountBoxFocused: { borderColor: KwartaColors.earnings, backgroundColor: KwartaColors.surface },
-  currencyPrefix: { color: KwartaColors.textMuted, fontSize: 14, fontWeight: '600', marginLeft: 10 },
+  amountBoxFocused: { borderColor: colors.earnings, backgroundColor: colors.surface },
+  amountBoxLocked: { opacity: 0.7, backgroundColor: colors.surfaceAlt },
+  currencyPrefix: { color: colors.textMuted, fontSize: 14, fontWeight: '600' as const, marginLeft: 10 },
   amountInput: {
     flex: 1,
     minWidth: 0,
-    alignSelf: 'stretch',
+    alignSelf: 'stretch' as const,
     paddingHorizontal: 6,
     paddingVertical: 8,
-    color: KwartaColors.text,
+    color: colors.text,
     fontSize: 16,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
+    fontWeight: '600' as const,
+    fontVariant: ['tabular-nums' as const],
   },
-  budgetReviewText: { color: KwartaColors.text, fontSize: 14 },
-  estimateRow: { flexDirection: 'row', justifyContent: 'space-between', padding: 12, borderRadius: 10, backgroundColor: KwartaColors.surfaceAlt },
-  reviewBtn: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  amountInputLocked: { color: colors.textMuted },
+  budgetActions: { flexDirection: 'row' as const, gap: 10 },
+  saveBudgetFlex: { flex: 1 },
+  cancelBudgetBtn: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    backgroundColor: colors.surfaceAlt,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  budgetReviewText: { color: colors.text, fontSize: 14 },
+  estimateRow: {
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    padding: 12,
+    borderRadius: 10,
+    backgroundColor: colors.surfaceAlt,
+  },
+  reviewBtn: { minHeight: 44, alignItems: 'center' as const, justifyContent: 'center' as const },
   input: {
     flex: 1,
-    backgroundColor: KwartaColors.surfaceAlt,
+    backgroundColor: colors.surfaceAlt,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 15,
-    color: KwartaColors.text,
+    color: colors.text,
   },
   primaryBtn: {
-    backgroundColor: KwartaColors.primary,
+    backgroundColor: colors.primary,
     borderRadius: 10,
     paddingHorizontal: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: 'center' as const,
+    alignItems: 'center' as const,
   },
-  saveGreenBtn: {
+  saveBudgetBtn: {
     minHeight: 44,
-    backgroundColor: KwartaColors.surface,
-    borderWidth: 1,
-    borderColor: KwartaColors.earnings,
+    backgroundColor: colors.earningsBg,
   },
-  saveGreenBtnPressed: {
-    backgroundColor: '#EDF3F0',
-  },
-  saveGreenBtnText: {
-    color: KwartaColors.earnings,
+  saveBudgetBtnPressed: {
+    opacity: 0.85,
   },
   primaryBtnText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
+    color: colors.onEarnings,
+    fontWeight: '700' as const,
     fontSize: 14,
   },
   addCatBox: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: 10,
   },
+  addCategoryBtn: { backgroundColor: colors.earningsBg },
   pickerRow: {
     gap: 8,
   },
@@ -553,58 +707,78 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   iconChoiceActive: {
-    borderColor: KwartaColors.text,
+    borderColor: colors.text,
   },
   catList: {
     gap: 10,
     marginTop: 4,
   },
   catRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 10,
   },
   catName: {
     flex: 1,
     fontSize: 14,
-    fontWeight: '600',
-    color: KwartaColors.text,
+    fontWeight: '600' as const,
+    color: colors.text,
   },
   archiveBtn: {
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
-    backgroundColor: KwartaColors.surfaceAlt,
+    backgroundColor: colors.surfaceAlt,
   },
   archiveBtnText: {
     fontSize: 12,
-    fontWeight: '600',
-    color: KwartaColors.textMuted,
+    fontWeight: '600' as const,
+    color: colors.textMuted,
   },
   actionStack: {
     gap: 10,
   },
   secondaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 8,
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: KwartaColors.surfaceAlt,
+    backgroundColor: colors.surfaceAlt,
   },
   secondaryBtnText: {
     fontSize: 14,
-    fontWeight: '600',
-    color: KwartaColors.text,
+    fontWeight: '600' as const,
+    color: colors.text,
+  },
+  disabledBtn: {
+    opacity: 0.75,
+  },
+  disabledBtnText: {
+    flex: 1,
+    color: colors.textMuted,
+  },
+  soonBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  soonBadgeText: {
+    fontSize: 11,
+    fontWeight: '700' as const,
+    color: colors.textMuted,
   },
   dangerBtn: {
-    backgroundColor: KwartaColors.surface,
+    backgroundColor: colors.surface,
   },
   dangerBorder: {
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: KwartaColors.destructive,
+    borderColor: colors.destructive,
   },
-  dangerText: { color: KwartaColors.destructive },
+  dangerText: { color: colors.destructive },
 });

@@ -4,7 +4,8 @@ import { create } from 'zustand';
 import { repository } from '@/src/db/client';
 import { createSampleData, DEFAULT_SETTINGS } from '@/src/db/seed';
 import { toLocalDateKey, toMonthKey } from '@/src/domain/summary';
-import type { AppSettings, BudgetConfig, Category, CurrencyCode, Expense, IncomeEntry } from '@/src/domain/types';
+import type { AppSettings, BudgetConfig, Category, CurrencyCode, Expense, IncomeEntry, ThemeMode } from '@/src/domain/types';
+import { parseTransactionsCsv } from '@/src/services/importService';
 
 interface AddExpenseInput {
   amountCentavos: number;
@@ -47,8 +48,10 @@ interface KwartaState {
 
   addCategory: (name: string, icon: string, color: string) => Promise<void>;
   deleteCategory: (id: string) => Promise<void>;
+  importTransactionsCsv: (csvText: string, defaultCategoryColor: string) => Promise<{ importedCount: number; skipped: number }>;
 
   updateCurrency: (currency: CurrencyCode) => Promise<void>;
+  updateThemeMode: (themeMode: ThemeMode) => Promise<void>;
   updateBudget: (budget: BudgetConfig) => Promise<void>;
 }
 
@@ -218,8 +221,95 @@ export const useKwartaStore = create<KwartaState>((set, get) => ({
     }));
   }),
 
+  importTransactionsCsv: async (csvText, defaultCategoryColor) => {
+    let summary = { importedCount: 0, skipped: 0 };
+    await serialize(async () => {
+      const state = get();
+      const parsed = parseTransactionsCsv(
+        csvText,
+        state.categories,
+        state.expenses,
+        state.income,
+        state.settings.currency,
+      );
+
+      const nowIso = new Date().toISOString();
+      let maxOrder = state.categories.reduce((max, c) => Math.max(max, c.sortOrder), 0);
+      const createdCategories: Category[] = [];
+      const categoryByName = new Map(
+        state.categories.map((c) => [c.name.trim().toLowerCase(), c.id]),
+      );
+
+      for (const item of parsed.newCategories) {
+        maxOrder += 1;
+        const cat: Category = {
+          id: generateId(),
+          name: item.name,
+          icon: 'circle-ellipsis',
+          color: defaultCategoryColor,
+          sortOrder: maxOrder,
+          isArchived: false,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        await repository.addCategory(cat);
+        createdCategories.push(cat);
+        categoryByName.set(cat.name.trim().toLowerCase(), cat.id);
+      }
+
+      const addedExpenses: Expense[] = [];
+      for (const exp of parsed.expenses) {
+        const categoryId = categoryByName.get(exp.categoryName.trim().toLowerCase()) ?? '';
+        if (!categoryId) continue;
+        const record: Expense = {
+          id: exp.id ?? generateId(),
+          amountCentavos: exp.amountCentavos,
+          categoryId,
+          note: exp.note,
+          spentAt: exp.spentAt,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        await repository.addExpense(record);
+        addedExpenses.push(record);
+      }
+
+      const addedIncome: IncomeEntry[] = [];
+      for (const inc of parsed.income) {
+        const record: IncomeEntry = {
+          id: inc.id ?? generateId(),
+          amountCentavos: inc.amountCentavos,
+          source: inc.source,
+          receivedAt: inc.receivedAt,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        await repository.saveIncome(record);
+        addedIncome.push(record);
+      }
+
+      set((current) => ({
+        categories: [...current.categories, ...createdCategories],
+        expenses: [...addedExpenses, ...current.expenses],
+        income: [...addedIncome, ...current.income],
+      }));
+
+      summary = {
+        importedCount: addedExpenses.length + addedIncome.length,
+        skipped: parsed.skipped,
+      };
+    })();
+    return summary;
+  },
+
   updateCurrency: serialize(async (currency) => {
     const next = { ...get().settings, currency };
+    await repository.updateSettings(next);
+    set({ settings: next });
+  }),
+
+  updateThemeMode: serialize(async (themeMode) => {
+    const next = { ...get().settings, themeMode };
     await repository.updateSettings(next);
     set({ settings: next });
   }),
